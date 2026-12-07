@@ -79,6 +79,64 @@ class FormatBlueprintService:
                     "extra_time_minutes": 30,
                     "tiebreaker_description": "Playoff avgörs i enkelmöten med förlängning (2x15 min) och straffsparksläggning vid oavgjort."
                 },
+                "pre_qualifying_matches": [
+                    {
+                        "match_code": "QF1_L1", "tie_code": "QF1", "leg": 1,
+                        "stage_name": "Pre-Qualifying (Nations League QF)",
+                        "home_team": "Spain", "away_team": "France",
+                        "date_time": "2027-03-25 20:45",
+                        "winner_to": "Group A", "loser_to": "Group B", "is_two_legged": True,
+                    },
+                    {
+                        "match_code": "QF1_L2", "tie_code": "QF1", "leg": 2,
+                        "stage_name": "Pre-Qualifying (Nations League QF)",
+                        "home_team": "France", "away_team": "Spain",
+                        "date_time": "2027-03-28 20:45",
+                        "winner_to": "Group A", "loser_to": "Group B", "is_two_legged": True,
+                    },
+                    {
+                        "match_code": "QF2_L1", "tie_code": "QF2", "leg": 1,
+                        "stage_name": "Pre-Qualifying (Nations League QF)",
+                        "home_team": "Norway", "away_team": "England",
+                        "date_time": "2027-03-27 18:00",
+                        "winner_to": "Group E", "loser_to": "Group D", "is_two_legged": True,
+                    },
+                    {
+                        "match_code": "QF2_L2", "tie_code": "QF2", "leg": 2,
+                        "stage_name": "Pre-Qualifying (Nations League QF)",
+                        "home_team": "England", "away_team": "Norway",
+                        "date_time": "2027-03-30 20:45",
+                        "winner_to": "Group E", "loser_to": "Group D", "is_two_legged": True,
+                    },
+                    {
+                        "match_code": "QF3_L1", "tie_code": "QF3", "leg": 1,
+                        "stage_name": "Pre-Qualifying (Nations League QF)",
+                        "home_team": "Netherlands", "away_team": "Portugal",
+                        "date_time": "2027-03-27 20:45",
+                        "winner_to": "Group C", "loser_to": "Group G", "is_two_legged": True,
+                    },
+                    {
+                        "match_code": "QF3_L2", "tie_code": "QF3", "leg": 2,
+                        "stage_name": "Pre-Qualifying (Nations League QF)",
+                        "home_team": "Portugal", "away_team": "Netherlands",
+                        "date_time": "2027-03-30 20:45",
+                        "winner_to": "Group C", "loser_to": "Group G", "is_two_legged": True,
+                    },
+                    {
+                        "match_code": "QF4_L1", "tie_code": "QF4", "leg": 1,
+                        "stage_name": "Pre-Qualifying (Nations League QF)",
+                        "home_team": "Belgium", "away_team": "Germany",
+                        "date_time": "2027-03-25 20:45",
+                        "winner_to": "Group F", "loser_to": "Group I", "is_two_legged": True,
+                    },
+                    {
+                        "match_code": "QF4_L2", "tie_code": "QF4", "leg": 2,
+                        "stage_name": "Pre-Qualifying (Nations League QF)",
+                        "home_team": "Germany", "away_team": "Belgium",
+                        "date_time": "2027-03-28 20:45",
+                        "winner_to": "Group F", "loser_to": "Group I", "is_two_legged": True,
+                    },
+                ],
                 "knockout_stages": [
                     {
                         "stage_name": "Play-off Semifinals",
@@ -100,7 +158,7 @@ class FormatBlueprintService:
                         ]
                     }
                 ],
-                "official_rules_summary": "UEFA Euro 2028 qualifying: 54 nationer är indelade i 12 grupper (6 grupper med 5 lag och 6 grupper med 4 lag). Gruppvinnarna (12 lag) samt de 8 bästa grupptvåorna från den gemensamma tvåorankingen kvalificerar sig direkt till slutturneringen. De resterande 4 tvåorna och bäst rankade lag från UEFA Nations League avancerar till Playoff där ytterligare 3 platser fördelas via enkelmöten (semifinaler och finaler i Path A, B och C)."
+                "official_rules_summary": "UEFA Euro 2028 qualifying: Inleds med förkval (Nations League-kvartsfinaler, dubbelmöten 25–30 mars 2027) där sammanlagt resultat utan bortamålsregel (förlängning 2×15 min + straffar vid oavgjort) avgör vilka grupper de 8 toppseedade lagen placeras i. Därefter spelar 54 nationer i 12 grupper (6 grupper om 4 lag, 6 grupper om 5 lag). Gruppvinnarna (12 lag) samt de 8 bästa grupptvåorna går direkt till EM; resterande platser avgörs i Playoff (Path A–C)."
             }
 
         # 2. UEFA Euro Flagship Finals (e.g. "UEFA Euro 2028", "UEFA Euro 2032")

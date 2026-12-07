@@ -247,9 +247,30 @@ class KnockoutStageEntry(BaseModel):
     matches: List[KnockoutMatchEntry] = Field(default_factory=list)
 
 
+class PreQualifyingMatchEntry(BaseModel):
+    match_code: str = Field(description="e.g. QF1_L1, QF1_L2")
+    tie_code: str = Field(default="", description="Aggregate tie identifier e.g. QF1, QF2, QF3, QF4")
+    leg: int = Field(default=1, description="1 for First Leg, 2 for Second Leg")
+    stage_name: str = Field(default="Pre-Qualifying (Nations League QF)")
+    home_team: str = Field(default="")
+    away_team: str = Field(default="")
+    home_team_code: str = Field(default="")
+    home_team_flag_url: str = Field(default="")
+    home_team_emblem_url: str = Field(default="")
+    away_team_code: str = Field(default="")
+    away_team_flag_url: str = Field(default="")
+    away_team_emblem_url: str = Field(default="")
+    date_time: Optional[str] = Field(default=None)
+    venue: str = Field(default="")
+    winner_to: Optional[str] = Field(default=None, description="Destination group/stage for aggregate winner")
+    loser_to: Optional[str] = Field(default=None, description="Destination group/stage for aggregate loser")
+    is_two_legged: bool = Field(default=True)
+
+
 class MatchesAndKnockoutSegment(BaseModel):
     total_matches: int = Field(default=0)
     fixtures_completed: bool = Field(default=False)
+    pre_qualifying_matches: List[PreQualifyingMatchEntry] = Field(default_factory=list)
     group_matches: List[GroupMatchEntry] = Field(default_factory=list)
     advancement_fixtures: List[AdvancementFixtureEntry] = Field(default_factory=list)
     knockout_bracket: List[KnockoutStageEntry] = Field(default_factory=list)

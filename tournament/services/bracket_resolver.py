@@ -29,6 +29,87 @@ class BracketResolverService:
         return s
 
     @classmethod
+    def resolve_two_legged_tie(cls, tournament, tie_code, user_predictions=None):
+        """
+        Resolves a two-legged knockout/pre-qualifying tie (e.g. 'QF1') by UEFA Nations League rules:
+        - Aggregate goals across Leg 1 and Leg 2 (no away goals rule).
+        - If aggregate is level, decided by Leg 2 penalty_winner (prediction or official box_score_data).
+        Returns (winner_info, loser_info) or (None, None) if legs are not yet predicted/finished.
+        """
+        if not tournament or not tie_code:
+            return None, None
+
+        tie_upper = str(tie_code).strip().upper()
+        cached_all = getattr(tournament, '_all_matches_list', None)
+        if cached_all is None:
+            cached_all = list(tournament.matches.all().order_by('match_number'))
+            tournament._all_matches_list = cached_all
+
+        tie_matches = [
+            m for m in cached_all
+            if isinstance(m.box_score_data, dict)
+            and str(m.box_score_data.get('tie_code', '')).strip().upper() == tie_upper
+        ]
+        if len(tie_matches) < 2:
+            return None, None
+
+        tie_matches.sort(key=lambda m: (int((m.box_score_data or {}).get('leg', 1)), m.match_number or 0))
+        leg1, leg2 = tie_matches[0], tie_matches[1]
+        leg1.tournament = tournament
+        leg2.tournament = tournament
+
+        team_a_name = leg1.home_team
+        team_b_name = leg1.away_team
+
+        g1_h = g1_a = g2_h = g2_a = None
+        pen_winner = None
+
+        if user_predictions:
+            p1 = user_predictions.get(leg1.id)
+            p2 = user_predictions.get(leg2.id)
+            if (
+                p1 and p2
+                and p1.home_goals is not None and p1.away_goals is not None
+                and p2.home_goals is not None and p2.away_goals is not None
+            ):
+                g1_h, g1_a = int(p1.home_goals), int(p1.away_goals)
+                g2_h, g2_a = int(p2.home_goals), int(p2.away_goals)
+                pen_winner = p2.penalty_winner
+
+        if g1_h is None and leg1.is_finished and leg2.is_finished:
+            if (
+                leg1.home_goals is not None and leg1.away_goals is not None
+                and leg2.home_goals is not None and leg2.away_goals is not None
+            ):
+                g1_h, g1_a = int(leg1.home_goals), int(leg1.away_goals)
+                g2_h, g2_a = int(leg2.home_goals), int(leg2.away_goals)
+                pen_winner = (leg2.box_score_data or {}).get('penalty_winner')
+
+        if g1_h is None:
+            return None, None
+
+        # Aggregate goals: Team A is home in Leg 1, away in Leg 2 (handle reversed Leg 2 safely)
+        if leg2.away_team.strip().lower() == team_a_name.strip().lower():
+            agg_a = g1_h + g2_a
+            agg_b = g1_a + g2_h
+        else:
+            agg_a = g1_h + g2_h
+            agg_b = g1_a + g2_a
+
+        info_a = cls.resolve_team(leg1, team_a_name, user_predictions=None)
+        info_b = cls.resolve_team(leg1, team_b_name, user_predictions=None)
+
+        if agg_a > agg_b:
+            return info_a, info_b
+        if agg_b > agg_a:
+            return info_b, info_a
+
+        # Aggregate tied (no away goals rule) -> decided by Leg 2 penalty shoot-out winner
+        if pen_winner and str(pen_winner).strip().lower() == info_b['name'].strip().lower():
+            return info_b, info_a
+        return info_a, info_b
+
+    @classmethod
     def resolve_team(cls, match, team_str, user_predictions=None):
         if not team_str:
             return {'name': '-', 'code': '', 'flag_url': '', 'display_name': '-', 'short_name': '-', 'title_name': '-'}
@@ -42,9 +123,36 @@ class BracketResolverService:
             if team_str_clean in match._resolved_team_cache:
                 return match._resolved_team_cache[team_str_clean]
         
+        # 0. Two-Legged Pre-Qualifying / Knockout Tie Dependencies (e.g. "Winner QF1", "Loser QF2", "WQF1", "LQF2")
+        m_prequal_tie = re.match(r'^(Winner|Loser|Vinnare|Förlorare)\s+(QF\d+|PO\d+|PQ\d+)$', team_str_clean, re.IGNORECASE)
+        m_stage_kw = re.match(r'^(W|L)(PO|QF|SF|R16|R32|EF|VF|MF|13[–-]16)\s*(\d+)$', team_str_clean, re.IGNORECASE)
+        if m_prequal_tie or m_stage_kw:
+            if m_prequal_tie:
+                tie_role = 'winner' if m_prequal_tie.group(1).lower() in ('winner', 'vinnare') else 'loser'
+                tie_code = m_prequal_tie.group(2).upper()
+            else:
+                tie_role = 'winner' if m_stage_kw.group(1).upper() == 'W' else 'loser'
+                tie_code = f"{m_stage_kw.group(2).upper()}{m_stage_kw.group(3)}"
+            w_info, l_info = cls.resolve_two_legged_tie(match.tournament, tie_code, user_predictions=user_predictions)
+            target_tie_info = w_info if tie_role == 'winner' else l_info
+            if target_tie_info and target_tie_info.get('name') and target_tie_info['name'] != '-':
+                real_name = target_tie_info['name'].split(' (')[0].strip()
+                code = target_tie_info.get('code', '') or COUNTRY_CODE_MAP.get(real_name.lower(), '')
+                flag = target_tie_info.get('flag_url') or (f"https://flagcdn.com/w40/{code.lower()}.png" if code else '')
+                res = {
+                    'name': real_name,
+                    'code': code,
+                    'flag_url': flag,
+                    'display_name': f"{real_name} ({team_str_clean})",
+                    'short_name': cls.format_placeholder_short(real_name),
+                    'title_name': cls.format_placeholder_swedish(real_name),
+                }
+                if user_predictions is None:
+                    match._resolved_team_cache[team_str_clean] = res
+                return res
+
         # 1. Match Winner/Loser knockout dependencies (e.g. "Winner Match 37", "Loser Match 49", "WPO2", "WQF1", "WSF1", "LSF2")
         m_kw = re.match(r'^(Winner|Loser|Vinnare|Förlorare)\s+(?:Match\s+)?(\d+)$', team_str_clean, re.IGNORECASE)
-        m_stage_kw = re.match(r'^(W|L)(PO|QF|SF|R16|R32|EF|VF|MF|13[–-]16)\s*(\d+)$', team_str_clean, re.IGNORECASE)
         ref_match = None
         role = None
 
@@ -341,9 +449,33 @@ class BracketResolverService:
 
         team_str_clean = re.sub(r'\s*\((?:TBD|tbd)\)', '', team_str).strip()
 
+        # 0. Two-Legged Pre-Qualifying / Knockout Tie Dependencies
+        m_prequal_tie = re.match(r'^(Winner|Loser|Vinnare|Förlorare)\s+(QF\d+|PO\d+|PQ\d+)$', team_str_clean, re.IGNORECASE)
+        m_stage_kw = re.match(r'^(W|L)(PO|QF|SF|R16|R32|EF|VF|MF|13[–-]16)\s*(\d+)$', team_str_clean, re.IGNORECASE)
+        if m_prequal_tie or m_stage_kw:
+            if m_prequal_tie:
+                tie_role = 'winner' if m_prequal_tie.group(1).lower() in ('winner', 'vinnare') else 'loser'
+                tie_code = m_prequal_tie.group(2).upper()
+            else:
+                tie_role = 'winner' if m_stage_kw.group(1).upper() == 'W' else 'loser'
+                tie_code = f"{m_stage_kw.group(2).upper()}{m_stage_kw.group(3)}"
+            w_info, l_info = cls.resolve_two_legged_tie(match.tournament, tie_code, user_predictions=user_actual_predictions)
+            target_tie_info = w_info if tie_role == 'winner' else l_info
+            if target_tie_info and target_tie_info.get('name') and target_tie_info['name'] != '-':
+                real_name = target_tie_info['name'].split(' (')[0].strip()
+                code = target_tie_info.get('code', '') or COUNTRY_CODE_MAP.get(real_name.lower(), '')
+                flag = target_tie_info.get('flag_url') or (f"https://flagcdn.com/w40/{code.lower()}.png" if code else '')
+                return {
+                    'name': real_name,
+                    'code': code,
+                    'flag_url': flag,
+                    'display_name': f"{real_name} ({team_str_clean})",
+                    'short_name': cls.format_placeholder_short(real_name),
+                    'title_name': cls.format_placeholder_swedish(real_name),
+                }
+
         # 1. Match Winner/Loser knockout dependencies (e.g. "Winner Match 37", "Loser Match 49", "WPO2", "WQF1", "WSF1", "LSF2")
         m_kw = re.match(r'^(Winner|Loser|Vinnare|Förlorare)\s+(?:Match\s+)?(\d+)$', team_str_clean, re.IGNORECASE)
-        m_stage_kw = re.match(r'^(W|L)(PO|QF|SF|R16|R32|EF|VF|MF|13[–-]16)\s*(\d+)$', team_str_clean, re.IGNORECASE)
         ref_match = None
         role = None
 

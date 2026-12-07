@@ -2114,10 +2114,81 @@ def convert_scanned_to_live_tournament(scanned_id, admin_user, is_active=False, 
                 )
                 created_teams[t_name] = team
 
-        # 5. Knockout Stages
-        stage_names = tournament_config.get('knockout_stages', [])
+        # 5. Pre-Qualifying & Knockout Stages
+        matches_segment = payload.get('matches_and_knockout_segment') or {}
+        pre_qualifying_matches = matches_segment.get('pre_qualifying_matches') or []
         created_stages = {}
+        match_number_counter = 0
+        base_date = scanned.start_date or datetime.date.today()
+        base_dt = datetime.datetime.combine(base_date, datetime.time(15, 0))
+
+        if pre_qualifying_matches:
+            pq_stage_name = (pre_qualifying_matches[0].get('stage_name') or 'Pre-Qualifying (Nations League QF)').strip()
+            pq_stage = KnockoutStage.objects.create(
+                tournament=tournament,
+                name=pq_stage_name,
+                order=0
+            )
+            created_stages[pq_stage_name] = pq_stage
+
+            from tournament.services.team_badge_service import TeamBadgeService
+            for pq in pre_qualifying_matches:
+                h_pq = (pq.get('home_team') or '').strip()
+                a_pq = (pq.get('away_team') or '').strip()
+                if not h_pq or not a_pq:
+                    continue
+                for t_nm, t_cd, t_emb in (
+                    (h_pq, pq.get('home_team_code') or '', pq.get('home_team_emblem_url') or ''),
+                    (a_pq, pq.get('away_team_code') or '', pq.get('away_team_emblem_url') or ''),
+                ):
+                    if t_nm not in created_teams:
+                        b_res = TeamBadgeService.resolve_team_badge(
+                            t_nm, sport=getattr(tournament, 'sport', 'Football') or 'Football', tournament_name=tournament.name
+                        )
+                        created_teams[t_nm] = Team.objects.create(
+                            tournament=tournament,
+                            group=None,
+                            name=t_nm,
+                            code=t_cd or b_res.code or '',
+                            emblem_url=t_emb or b_res.emblem_url or '',
+                        )
+
+                match_number_counter += 1
+                pq_dt = None
+                dt_str = pq.get('date_time')
+                if dt_str:
+                    try:
+                        pq_dt = datetime.datetime.fromisoformat(str(dt_str))
+                        if timezone.is_naive(pq_dt):
+                            pq_dt = timezone.make_aware(pq_dt, timezone.get_current_timezone())
+                    except Exception:
+                        pass
+                if not pq_dt:
+                    pq_dt = timezone.make_aware(base_dt, timezone.get_current_timezone())
+
+                Match.objects.create(
+                    tournament=tournament,
+                    group=None,
+                    stage=pq_stage,
+                    match_number=match_number_counter,
+                    home_team=h_pq,
+                    away_team=a_pq,
+                    venue=pq.get('venue') or '',
+                    date_time=pq_dt,
+                    box_score_data={
+                        'tie_code': pq.get('tie_code') or '',
+                        'leg': int(pq.get('leg') or 1),
+                        'is_two_legged': bool(pq.get('is_two_legged', True)),
+                        'winner_to': pq.get('winner_to') or '',
+                        'loser_to': pq.get('loser_to') or '',
+                        'match_code': pq.get('match_code') or '',
+                    },
+                )
+
+        stage_names = tournament_config.get('knockout_stages', [])
         for s_idx, s_name in enumerate(stage_names, start=1):
+            if s_name in created_stages:
+                continue
             stage = KnockoutStage.objects.create(
                 tournament=tournament,
                 name=s_name,
@@ -2126,10 +2197,6 @@ def convert_scanned_to_live_tournament(scanned_id, admin_user, is_active=False, 
             created_stages[s_name] = stage
 
         # 6. Fixtures
-        match_number_counter = 0
-        base_date = scanned.start_date or datetime.date.today()
-        base_dt = datetime.datetime.combine(base_date, datetime.time(15, 0))
-
         def _snap_team_name(t_name: str) -> str:
             if not t_name:
                 return t_name
@@ -2140,6 +2207,9 @@ def convert_scanned_to_live_tournament(scanned_id, admin_user, is_active=False, 
                 if t_strip.lower().startswith(kt.lower() + " ") or t_strip.lower().startswith(kt.lower() + "-"):
                     return kt
             return t_strip
+
+        _PREQUAL_SLOT_RE = re.compile(r'^(?:Winner|Loser|Vinnare|Förlorare)\s+(?:QF|PO|PQ)\d+$', re.IGNORECASE)
+        pq_match_offset = match_number_counter
 
         seen_matches = set()
         if fixtures_data:
@@ -2163,12 +2233,15 @@ def convert_scanned_to_live_tournament(scanned_id, admin_user, is_active=False, 
                         )
                         created_stages[stage_grp_name] = stage_obj
 
-                # Never insert placeholder/relegation matches (e.g. 'A5 (TBD) vs B5 (TBD)') into a round-robin group
+                # Never insert generic placeholder/relegation matches (e.g. 'A5 (TBD) vs B5 (TBD)') into a round-robin group,
+                # BUT preserve dynamic Pre-Qualifying slots (e.g. 'Winner QF1', 'Loser QF2') so they resolve dynamically.
                 if group_obj and not stage_obj:
                     from tournament.services.team_badge_service import TeamBadgeService
+                    h_is_dyn_slot = bool(_PREQUAL_SLOT_RE.match(home))
+                    a_is_dyn_slot = bool(_PREQUAL_SLOT_RE.match(away))
                     if (
-                        TeamBadgeService.is_placeholder(home)
-                        or TeamBadgeService.is_placeholder(away)
+                        (TeamBadgeService.is_placeholder(home) and not h_is_dyn_slot)
+                        or (TeamBadgeService.is_placeholder(away) and not a_is_dyn_slot)
                         or '(tbd)' in home.lower()
                         or '(tbd)' in away.lower()
                     ):
@@ -2181,7 +2254,8 @@ def convert_scanned_to_live_tournament(scanned_id, admin_user, is_active=False, 
                 seen_matches.add(m_key)
 
                 match_number_counter += 1
-                m_num = f_item.get('match_number', match_number_counter)
+                raw_m_num = f_item.get('match_number')
+                m_num = (raw_m_num + pq_match_offset) if (raw_m_num and pq_match_offset) else (raw_m_num or match_number_counter)
                 dt_str = f_item.get('date_time')
                 
                 match_dt = None

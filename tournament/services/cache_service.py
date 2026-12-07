@@ -11,6 +11,8 @@ from tournament.services.scoring import (
     get_knockout_stage_point_value,
     get_third_place_qualifying_point_value,
     evaluate_knockout_prediction_match,
+    is_pre_qualifying_stage,
+    evaluate_pre_qualifying_ties,
 )
 from tournament.services.analytics import generate_ai_match_analysis
 from tournament.editorial_engine.compiler import load_player_personas, find_persona_for_player
@@ -74,8 +76,15 @@ def get_or_set_leaderboards_and_analytics(tournament, point_system, players, all
     tournament_teams = list(tournament.teams.all())
     tournament_team_names = {t.name for t in tournament_teams}
 
-    # Precompute knockout stages, actual stage qualifiers, and stage point values
-    knockout_stages = list(tournament.knockout_stages.all().order_by('order', 'id'))
+    # Precompute knockout stages (separating Pre-Qualifying / Förkval from post-group knockouts)
+    all_ko_stages = list(tournament.knockout_stages.all().order_by('order', 'id'))
+    pre_qualifying_stages = [ks for ks in all_ko_stages if is_pre_qualifying_stage(ks)]
+    pq_stage_ids = {ks.id for ks in pre_qualifying_stages}
+    pq_matches = [m for m in all_matches if m.stage_id in pq_stage_ids]
+    for m in pq_matches:
+        m.tournament = tournament
+    knockout_stages = [ks for ks in all_ko_stages if ks.id not in pq_stage_ids]
+
     actual_stage_qualifiers_by_stage = {}
     stage_point_values = {}
     for ks in knockout_stages:
@@ -142,6 +151,15 @@ def get_or_set_leaderboards_and_analytics(tournament, point_system, players, all
 
         p_preds_dict = {}
 
+        # Score Pre-Qualifying (Förkval) two-legged ties cleanly via shared helper
+        if pq_matches:
+            pq_eval = evaluate_pre_qualifying_ties(pq_matches, p_preds_by_match_id, point_system)
+            ko_pts += pq_eval['total_pq_pts']
+            ko_initial_pts += pq_eval['total_pq_pts']
+            ko_fullpott += pq_eval['fullpott']
+            ko_ratt_mal += pq_eval['ratt_mal']
+            ko_ratt_tecken += pq_eval['ratt_tecken']
+
         for pred in p_preds:
             m = pred.match
             if m.group_id:
@@ -163,6 +181,9 @@ def get_or_set_leaderboards_and_analytics(tournament, point_system, players, all
                     if is_exact: gm_fullpott += 1
                     gm_ratt_mal += goals_matched
                     if is_correct_1x2: gm_ratt_tecken += 1
+            elif m.stage_id in pq_stage_ids:
+                # Already scored above via evaluate_pre_qualifying_ties
+                continue
             else:
                 # Knockout match evaluation (includes advancement bonus and matchup team validity check)
                 ks_id = m.stage_id

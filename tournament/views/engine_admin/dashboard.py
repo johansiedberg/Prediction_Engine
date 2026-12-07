@@ -449,9 +449,10 @@ def engine_admin_dashboard_view(request: HttpRequest) -> HttpResponse:
             else:
                 knockouts.append(stage)
         
+        pre_qualifying_matches = matches_seg.get('pre_qualifying_matches') or []
         teams_count = groups_seg.get('teams_count') or sum(len(g.get('teams', [])) for g in groups) or payload.get('tournament_config', {}).get('total_teams', 0)
         groups_count = groups_seg.get('groups_count') or len(groups)
-        matches_count = matches_seg.get('total_matches') or (len(fixtures) + len(knockouts))
+        matches_count = matches_seg.get('total_matches') or (len(pre_qualifying_matches) + len(fixtures) + len(knockouts))
         sidebets_count = len(sidebets)
 
         allsport_emoji = payload.get('raw_allsportdb', {}).get('emoji')
@@ -523,16 +524,14 @@ def engine_admin_dashboard_view(request: HttpRequest) -> HttpResponse:
             or (
                 (struct_seg.get('general_setup', {}).get('draw_completed') or audit.get('draw_completed', False))
                 and real_teams_ready
-                and p.completeness_grade == 'GRADE_A'
             )
         )
         fixtures_done = bool(
             is_grade_a
             or (
-                (matches_seg.get('fixtures_completed') or audit.get('fixtures_completed', False))
+                (matches_seg.get('fixtures_completed') or audit.get('fixtures_completed', False) or len(fixtures) >= 4)
                 and draw_done
                 and real_teams_ready
-                and p.completeness_grade == 'GRADE_A'
             )
         )
         scheduled_matchdays = int(audit.get('scheduled_matchdays', len(fixtures)))
@@ -763,6 +762,7 @@ def engine_admin_dashboard_view(request: HttpRequest) -> HttpResponse:
             'fixtures_have_placeholders': fixtures_have_placeholders,
             'scouting_stage': scouting_stage,
             'groups': groups,
+            'pre_qualifying_matches': pre_qualifying_matches,
             'fixtures': fixtures,
             'knockouts': knockouts,
 

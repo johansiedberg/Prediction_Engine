@@ -536,14 +536,56 @@ class MatchesKnockoutAgent:
                     round_order=r_idx,
                     matches=m_list,
                 ))
+            # Build Pre-Qualifying Stage matches (e.g. UEFA Nations League QF two-legged ties)
+            from tournament.schemas.tournament_prospect_schema import PreQualifyingMatchEntry
+            raw_pre_qual = audit.get("pre_qualifying_matches") or (canon_bp.get("pre_qualifying_matches") if canon_bp else []) or []
+            pre_qualifying_matches_early: List[PreQualifyingMatchEntry] = []
+            for idx_pq, pq in enumerate(raw_pre_qual, start=1):
+                if not isinstance(pq, dict):
+                    continue
+                h_pq = (pq.get("home_team") or "").strip()
+                a_pq = (pq.get("away_team") or "").strip()
+                if not h_pq or not a_pq:
+                    continue
+                h_m = _resolve_team_meta(h_pq)
+                a_m = _resolve_team_meta(a_pq)
+                pre_qualifying_matches_early.append(PreQualifyingMatchEntry(
+                    match_code=pq.get("match_code") or f"PQ_{idx_pq}",
+                    tie_code=pq.get("tie_code") or "",
+                    leg=int(pq.get("leg") or 1),
+                    stage_name=pq.get("stage_name") or "Pre-Qualifying",
+                    home_team=h_pq,
+                    away_team=a_pq,
+                    home_team_code=pq.get("home_team_code") or h_m["code"],
+                    home_team_flag_url=pq.get("home_team_flag_url") or h_m["flag_url"],
+                    home_team_emblem_url=pq.get("home_team_emblem_url") or h_m["emblem_url"],
+                    away_team_code=pq.get("away_team_code") or a_m["code"],
+                    away_team_flag_url=pq.get("away_team_flag_url") or a_m["flag_url"],
+                    away_team_emblem_url=pq.get("away_team_emblem_url") or a_m["emblem_url"],
+                    date_time=cls._normalize_match_date(pq.get("date_time") or pq.get("date"), pq.get("time")),
+                    venue=pq.get("venue") or "",
+                    winner_to=pq.get("winner_to"),
+                    loser_to=pq.get("loser_to"),
+                    is_two_legged=bool(pq.get("is_two_legged", True)),
+                ))
+
             if canon_stages:
                 has_real_teams = bool(groups_segment and groups_segment.has_real_teams)
                 draw_is_done = bool((audit.get("draw_completed") or has_real_teams) and has_real_teams)
-                fixtures_completed = bool(draw_is_done and group_matches and not any(m.is_placeholder for m in group_matches))
-                actual_listed_matches = len(group_matches) + sum(len(stage.matches) for stage in canon_stages)
+                non_placeholder_gm = sum(1 for m in group_matches if not m.is_placeholder)
+                fixtures_completed = bool(
+                    draw_is_done
+                    and group_matches
+                    and (
+                        not any(m.is_placeholder for m in group_matches)
+                        or (pre_qualifying_matches_early and non_placeholder_gm >= max(4, len(group_matches) // 2))
+                    )
+                )
+                actual_listed_matches = len(pre_qualifying_matches_early) + len(group_matches) + sum(len(stage.matches) for stage in canon_stages)
                 return MatchesAndKnockoutSegment(
                     total_matches=actual_listed_matches,
                     fixtures_completed=fixtures_completed,
+                    pre_qualifying_matches=pre_qualifying_matches_early,
                     group_matches=group_matches,
                     advancement_fixtures=advancement_fixtures,
                     knockout_bracket=canon_stages,
@@ -793,15 +835,54 @@ class MatchesKnockoutAgent:
             ))
             prev_stage_matches = match_entries
 
+        # Build Pre-Qualifying Stage matches (e.g. UEFA Nations League QF two-legged ties)
+        from tournament.schemas.tournament_prospect_schema import PreQualifyingMatchEntry
+        from tournament.services.format_blueprint_service import FormatBlueprintService
+        canon_bp_pre = FormatBlueprintService.get_canonical_blueprint(tournament_name, sport) or {}
+        raw_pre_qual = audit.get("pre_qualifying_matches") or canon_bp_pre.get("pre_qualifying_matches") or []
+        pre_qualifying_matches: List[PreQualifyingMatchEntry] = []
+        for idx_pq, pq in enumerate(raw_pre_qual, start=1):
+            if not isinstance(pq, dict):
+                continue
+            h_pq = (pq.get("home_team") or "").strip()
+            a_pq = (pq.get("away_team") or "").strip()
+            if not h_pq or not a_pq:
+                continue
+            h_m = _resolve_team_meta(h_pq)
+            a_m = _resolve_team_meta(a_pq)
+            pre_qualifying_matches.append(PreQualifyingMatchEntry(
+                match_code=pq.get("match_code") or f"PQ_{idx_pq}",
+                tie_code=pq.get("tie_code") or "",
+                leg=int(pq.get("leg") or 1),
+                stage_name=pq.get("stage_name") or "Pre-Qualifying",
+                home_team=h_pq,
+                away_team=a_pq,
+                home_team_code=pq.get("home_team_code") or h_m["code"],
+                home_team_flag_url=pq.get("home_team_flag_url") or h_m["flag_url"],
+                home_team_emblem_url=pq.get("home_team_emblem_url") or h_m["emblem_url"],
+                away_team_code=pq.get("away_team_code") or a_m["code"],
+                away_team_flag_url=pq.get("away_team_flag_url") or a_m["flag_url"],
+                away_team_emblem_url=pq.get("away_team_emblem_url") or a_m["emblem_url"],
+                date_time=cls._normalize_match_date(pq.get("date_time") or pq.get("date"), pq.get("time")),
+                venue=pq.get("venue") or "",
+                winner_to=pq.get("winner_to"),
+                loser_to=pq.get("loser_to"),
+                is_two_legged=bool(pq.get("is_two_legged", True)),
+            ))
+
         has_real_teams = bool(groups_segment and groups_segment.has_real_teams)
         draw_is_done = bool(
             (audit.get("draw_completed") or has_real_teams)
             and has_real_teams
         )
+        non_placeholder_group_matches = sum(1 for m in group_matches if not m.is_placeholder)
         fixtures_completed = bool(
             draw_is_done
             and group_matches
-            and not any(m.is_placeholder for m in group_matches)
+            and (
+                not any(m.is_placeholder for m in group_matches)
+                or (pre_qualifying_matches and non_placeholder_group_matches >= max(4, len(group_matches) // 2))
+            )
         )
 
         # Calculate theoretical matches if fixtures are just a sample
@@ -810,16 +891,17 @@ class MatchesKnockoutAgent:
             for g in groups_segment.groups:
                 t_count = len(g.teams)
                 if t_count >= 2:
-                    # Assume double round-robin for large qualifiers (like Euro/World Cup) if long duration, else single
-                    # Default to single round robin math for placeholders to be safe, but at least it won't be '6'
                     theoretical_group_matches += (t_count * (t_count - 1)) // 2
 
-        actual_listed_matches = len(group_matches) + sum(len(stage.matches) for stage in knockout_bracket)
-        total_matches_count = max(actual_listed_matches, theoretical_group_matches + sum(len(stage.matches) for stage in knockout_bracket))
+        ko_count = sum(len(stage.matches) for stage in knockout_bracket)
+        pq_count = len(pre_qualifying_matches)
+        actual_listed_matches = pq_count + len(group_matches) + ko_count
+        total_matches_count = max(actual_listed_matches, pq_count + theoretical_group_matches + ko_count)
 
         return MatchesAndKnockoutSegment(
             total_matches=total_matches_count,
             fixtures_completed=fixtures_completed,
+            pre_qualifying_matches=pre_qualifying_matches,
             group_matches=group_matches,
             advancement_fixtures=advancement_fixtures,
             knockout_bracket=knockout_bracket,

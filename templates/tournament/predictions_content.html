@@ -3,6 +3,7 @@
 <form method="post" id="predictionForm" action="{% url 'dashboard' %}" class="{% if not is_verified and not is_admin %}has-mobile-save-bar{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="active_tab" id="activeTabInput" value="{{ active_tab|default:'' }}">
+    <input type="hidden" name="save_mode" id="saveModeInput" value="submit">
 
     <style>
         /* Section Navigation Pills Glowing Bottom (Green: all set, Red: not set, Blue: not applicable yet) */
@@ -435,9 +436,16 @@
         <!-- Dedicated Action Toolbar inside Top Card -->
         <div class="pt-3 border-top border-white border-opacity-10 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
             <div id="save-predictions-hint" class="small text-start flex-grow-1" style="font-size: 0.85rem;"></div>
-            <button type="submit" id="save-predictions-btn" class="btn btn-emerald px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0" style="font-size: 0.92rem; min-width: 220px;" {% if not is_saved %}disabled{% endif %}>
-                <i class="fa-solid fa-floppy-disk"></i>{% if is_saved %}Spara uppdaterade tips{% else %}Spara för verifiering{% endif %}
-            </button>
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                {% if not is_saved %}
+                <button type="submit" id="save-draft-btn" class="btn px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-2" style="font-size: 0.88rem; background:#172554; border:1px solid #1D4ED8; color:#DBEAFE;" onclick="document.getElementById('saveModeInput').value='draft';" disabled>
+                    <i class="fa-regular fa-floppy-disk"></i>Spara utkast
+                </button>
+                {% endif %}
+                <button type="submit" id="save-predictions-btn" class="btn btn-emerald px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-2" style="font-size: 0.92rem; min-width: 220px;" onclick="document.getElementById('saveModeInput').value='submit';" {% if not is_saved %}disabled{% endif %}>
+                    <i class="fa-solid fa-floppy-disk"></i>{% if is_saved %}Spara uppdaterade tips{% else %}Spara för verifiering{% endif %}
+                </button>
+            </div>
         </div>
         {% endif %}
     </div>
@@ -445,10 +453,17 @@
 
     <!-- Centered Navigation Tabs (Two Lines) -->
     <ul class="nav nav-pills justify-content-center flex-wrap gap-2 mb-4" id="tournamentTab" role="tablist">
-        <!-- Line 1: Groups -->
+        <!-- Line 1: Förkval (when present) + Groups -->
+        {% if pre_qualifying_ties %}
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if active_tab == 'pre_qualifying' or active_tab == 'pre-qualifying-stage' or not active_tab and pre_qualifying_prediction_status != 'green' %}active{% endif %} nav-glow-{{ pre_qualifying_prediction_status|default:'red' }}" id="pre-qualifying-tab" data-bs-toggle="pill" data-bs-target="#pre-qualifying-stage" type="button" role="tab">
+                <i class="fa-solid fa-layer-group me-1.5"></i>Förkval
+            </button>
+        </li>
+        {% endif %}
         {% for group in groups %}
         <li class="nav-item" role="presentation">
-            <button class="nav-link {% if forloop.first and not active_tab or active_tab == group.id|stringformat:'s' %}active{% endif %} nav-glow-{{ group_prediction_statuses|get_item:group.id|default:'red' }}" id="group-{{ group.id }}-tab" data-bs-toggle="pill" data-bs-target="#group-{{ group.id }}" type="button" role="tab">
+            <button class="nav-link {% if forloop.first and not active_tab and not pre_qualifying_ties or forloop.first and not active_tab and pre_qualifying_prediction_status == 'green' or active_tab == group.id|stringformat:'s' %}active{% endif %} nav-glow-{{ group_prediction_statuses|get_item:group.id|default:'red' }}" id="group-{{ group.id }}-tab" data-bs-toggle="pill" data-bs-target="#group-{{ group.id }}" type="button" role="tab">
                 {% if "group " in group.name|lower %}Grupp {{ group.name|slice:"6:" }}{% elif "grupp" in group.name|lower %}{{ group.name }}{% else %}Grupp {{ group.name }}{% endif %}
             </button>
         </li>
@@ -498,9 +513,145 @@
 
     <div class="tab-content" id="tournamentTabContent">
         
+        {% if pre_qualifying_ties %}
+        <!-- PRE-QUALIFYING (FÖRKVAL) TAB CONTENT -->
+        <div class="tab-pane fade {% if active_tab == 'pre_qualifying' or active_tab == 'pre-qualifying-stage' or not active_tab and pre_qualifying_prediction_status != 'green' %}show active{% endif %}" id="pre-qualifying-stage" role="tabpanel">
+            <div class="glass-card p-3 p-md-4 mb-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                    <div>
+                        <h4 class="fw-bold text-white mb-1 d-inline-flex align-items-center">
+                            <i class="fa-solid fa-layer-group text-info me-2"></i>Förkval &mdash; Nations League Kvartsfinaler
+                        </h4>
+                        <p class="text-secondary small mb-0">
+                            Tippa dubbelmötena först. Sammanlagt resultat (ingen bortamålsregel; förlängning &amp; straffar vid oavgjort) placerar vinnarna och förlorarna direkt i Grupp A&ndash;I.
+                        </p>
+                    </div>
+                    <span class="badge d-inline-flex align-items-center py-1.5 px-3 rounded-pill font-monospace" style="background:#172554;border:1px solid #1D4ED8;color:#DBEAFE;font-size:0.75rem;">
+                        <i class="fa-solid fa-arrows-left-right me-2"></i>4 dubbelmöten &bull; 8 matcher
+                    </span>
+                </div>
+
+                <div class="row g-3">
+                    {% for tie in pre_qualifying_ties %}
+                    <div class="col-12 col-xl-6">
+                        <div class="p-3 rounded-4 h-100 pq-tie-card" data-tie-code="{{ tie.tie_code }}" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(59, 130, 246, 0.25);">
+                            <!-- Tie Card Header -->
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2.5 pb-2 border-bottom border-secondary border-opacity-20">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge rounded-pill px-2.5 py-1 font-monospace fw-bold" style="background:#0F172A;border:1px solid #3B82F6;color:#93C5FD;font-size:0.78rem;">
+                                        {{ tie.tie_code }}
+                                    </span>
+                                    <span class="fw-bold text-white small">{{ tie.team_a.name }} vs {{ tie.team_b.name }}</span>
+                                </div>
+                                {% if tie.winner_to and tie.loser_to %}
+                                <span class="badge rounded-pill px-2 py-1 font-monospace" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;font-size:0.7rem;">
+                                    Vinnare &rarr; {{ tie.winner_to }} &bull; Förlorare &rarr; {{ tie.loser_to }}
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            <!-- Leg 1 & Leg 2 Match Rows -->
+                            <div class="d-flex flex-column gap-2 mb-2.5">
+                                {% if tie.leg1 %}
+                                {% with m1=tie.leg1.match p1=tie.leg1.pred h1=tie.leg1.home a1=tie.leg1.away %}
+                                <div class="match-row-card p-2.5">
+                                    <div class="d-flex align-items-center justify-content-between mb-1.5" style="font-size:0.72rem;">
+                                        <span class="badge bg-secondary bg-opacity-25 text-info font-monospace">Match 1 (Hemmamatch)</span>
+                                        <span class="text-secondary font-monospace">{{ m1.date_time|date:"Y-m-d H:i" }}</span>
+                                    </div>
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <div class="d-flex align-items-center justify-content-end gap-2" style="flex:1 1 0%;min-width:0;">
+                                            <span class="team-name-display text-white text-end text-truncate">{{ h1.name }}</span>
+                                            {% if h1.flag_url %}<img class="flag-icon-img" src="{{ h1.flag_url }}" alt="{{ h1.name }}">{% endif %}
+                                        </div>
+                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                            <input type="number" inputmode="numeric" pattern="[0-9]*" name="home_{{ m1.id }}" value="{% if p1 %}{{ p1.home_goals }}{% endif %}" min="0" max="20" class="form-control neutral-score-input hide-arrows match-input prequal-input" data-tie-code="{{ tie.tie_code }}" data-leg="1" placeholder="-" {% if submission and submission.is_verified %}disabled{% endif %}>
+                                            <span class="text-secondary fw-bold px-1">:</span>
+                                            <input type="number" inputmode="numeric" pattern="[0-9]*" name="away_{{ m1.id }}" value="{% if p1 %}{{ p1.away_goals }}{% endif %}" min="0" max="20" class="form-control neutral-score-input hide-arrows match-input prequal-input" data-tie-code="{{ tie.tie_code }}" data-leg="1" placeholder="-" {% if submission and submission.is_verified %}disabled{% endif %}>
+                                        </div>
+                                        <div class="d-flex align-items-center justify-content-start gap-2" style="flex:1 1 0%;min-width:0;">
+                                            {% if a1.flag_url %}<img class="flag-icon-img" src="{{ a1.flag_url }}" alt="{{ a1.name }}">{% endif %}
+                                            <span class="team-name-display text-white text-start text-truncate">{{ a1.name }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endwith %}
+                                {% endif %}
+
+                                {% if tie.leg2 %}
+                                {% with m2=tie.leg2.match p2=tie.leg2.pred h2=tie.leg2.home a2=tie.leg2.away %}
+                                <div class="match-row-card p-2.5">
+                                    <div class="d-flex align-items-center justify-content-between mb-1.5" style="font-size:0.72rem;">
+                                        <span class="badge bg-secondary bg-opacity-25 text-info font-monospace">Match 2 (Returmatch)</span>
+                                        <span class="text-secondary font-monospace">{{ m2.date_time|date:"Y-m-d H:i" }}</span>
+                                    </div>
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <div class="d-flex align-items-center justify-content-end gap-2" style="flex:1 1 0%;min-width:0;">
+                                            <span class="team-name-display text-white text-end text-truncate">{{ h2.name }}</span>
+                                            {% if h2.flag_url %}<img class="flag-icon-img" src="{{ h2.flag_url }}" alt="{{ h2.name }}">{% endif %}
+                                        </div>
+                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                            <input type="number" inputmode="numeric" pattern="[0-9]*" name="home_{{ m2.id }}" value="{% if p2 %}{{ p2.home_goals }}{% endif %}" min="0" max="20" class="form-control neutral-score-input hide-arrows match-input prequal-input" data-tie-code="{{ tie.tie_code }}" data-leg="2" placeholder="-" {% if submission and submission.is_verified %}disabled{% endif %}>
+                                            <span class="text-secondary fw-bold px-1">:</span>
+                                            <input type="number" inputmode="numeric" pattern="[0-9]*" name="away_{{ m2.id }}" value="{% if p2 %}{{ p2.away_goals }}{% endif %}" min="0" max="20" class="form-control neutral-score-input hide-arrows match-input prequal-input" data-tie-code="{{ tie.tie_code }}" data-leg="2" placeholder="-" {% if submission and submission.is_verified %}disabled{% endif %}>
+                                        </div>
+                                        <div class="d-flex align-items-center justify-content-start gap-2" style="flex:1 1 0%;min-width:0;">
+                                            {% if a2.flag_url %}<img class="flag-icon-img" src="{{ a2.flag_url }}" alt="{{ a2.name }}">{% endif %}
+                                            <span class="team-name-display text-white text-start text-truncate">{{ a2.name }}</span>
+                                        </div>
+                                    </div>
+                                    <input type="hidden" name="penalty_winner_{{ m2.id }}" id="pq-pen-input-{{ tie.tie_code }}" value="{{ tie.pred_penalty_winner|default:'' }}">
+                                </div>
+                                {% endwith %}
+                                {% endif %}
+                            </div>
+
+                            <!-- Live Aggregate & Penalty Tiebreaker Bar -->
+                            <div class="p-2.5 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2 pq-agg-bar" id="pq-agg-bar-{{ tie.tie_code }}" style="background:rgba(2,6,23,0.65);border:1px solid rgba(255,255,255,0.08);font-size:0.78rem;">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-secondary fw-semibold">Sammanlagt:</span>
+                                    <span class="fw-bold text-white font-monospace" id="pq-agg-score-{{ tie.tie_code }}">
+                                        {% if tie.pred_agg_a is not None %}{{ tie.team_a.name }} {{ tie.pred_agg_a }} &ndash; {{ tie.pred_agg_b }} {{ tie.team_b.name }}{% else %}Fyll i båda matcherna{% endif %}
+                                    </span>
+                                </div>
+                                <div class="d-flex align-items-center gap-2" id="pq-agg-outcome-{{ tie.tie_code }}">
+                                    {% if tie.pred_winner_name %}
+                                    <span class="badge rounded-pill px-2 py-1 font-monospace" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;">
+                                        <i class="fa-solid fa-check me-1"></i>{{ tie.pred_winner_name }} &rarr; {{ tie.winner_to }}
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <div class="w-100 mt-1 pt-2 border-top border-warning border-opacity-25 {% if not tie.pred_is_tied_agg %}d-none{% endif %}" id="pq-pen-wrap-{{ tie.tie_code }}">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <span class="text-warning small fw-bold"><i class="fa-solid fa-scale-balanced me-1.5"></i>Oavgjort sammanlagt &mdash; välj vinnare efter förlängning/straffar:</span>
+                                        <div class="d-inline-flex gap-1.5">
+                                            <button type="button" class="btn btn-sm px-2.5 py-0.5 rounded-pill fw-bold pq-pen-btn {% if tie.pred_penalty_winner == tie.team_a.name %}btn-emerald{% else %}btn-outline-warning{% endif %}" data-tie-code="{{ tie.tie_code }}" data-winner="{{ tie.team_a.name }}" {% if submission and submission.is_verified %}disabled{% endif %}>{{ tie.team_a.name }}</button>
+                                            <button type="button" class="btn btn-sm px-2.5 py-0.5 rounded-pill fw-bold pq-pen-btn {% if tie.pred_penalty_winner == tie.team_b.name %}btn-emerald{% else %}btn-outline-warning{% endif %}" data-tie-code="{{ tie.tie_code }}" data-winner="{{ tie.team_b.name }}" {% if submission and submission.is_verified %}disabled{% endif %}>{{ tie.team_b.name }}</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
         <!-- GROUPS TAB CONTENT -->
         {% for group in groups %}
-        <div class="tab-pane fade {% if forloop.first and not active_tab or active_tab == group.id|stringformat:'s' %}show active{% endif %}" id="group-{{ group.id }}" role="tabpanel">
+        <div class="tab-pane fade {% if forloop.first and not active_tab and not pre_qualifying_ties or forloop.first and not active_tab and pre_qualifying_prediction_status == 'green' or active_tab == group.id|stringformat:'s' %}show active{% endif %}" id="group-{{ group.id }}" role="tabpanel">
+            {% if pre_qualifying_ties %}
+            <div class="alert d-none align-items-center justify-content-between flex-wrap gap-2 py-2 px-3 mb-3 rounded-3 pq-group-prompt" data-group-id="{{ group.id }}" style="background:#451A03;border:1px solid #B45309;color:#FEF3C7;font-size:0.84rem;">
+                <span class="d-inline-flex align-items-center">
+                    <i class="fa-solid fa-layer-group me-2 text-warning"></i>Denna grupp innehåller lag från <strong>Förkvalet</strong>. Tippa Förkvalet först för att se de riktiga nationerna här.
+                </span>
+                <button type="button" class="btn btn-sm btn-warning fw-bold px-2.5 py-0.5 rounded-pill" onclick="document.getElementById('pre-qualifying-tab')?.click();">
+                    Gå till Förkval &rarr;
+                </button>
+            </div>
+            {% endif %}
             <div class="row g-4">
                 
                 <!-- LEFT SIDE: Matches Standalone Floating Card -->
@@ -535,11 +686,11 @@
                                         <!-- Home Team + Flag -->
                                         <td class="text-end pe-3 py-2 match-home-cell">
                                             <div class="d-flex align-items-center justify-content-end gap-2">
-                                                <span class="fw-bold text-white fs-6 text-nowrap team-name-display" data-group="{{ group.id }}" data-original="{{ home.name }}">{{ home.name }}</span>
+                                                <span class="fw-bold text-white fs-6 text-nowrap team-name-display" data-group="{{ group.id }}" data-original="{{ match.home_team }}">{{ home.name }}</span>
                                                 {% if home.flag_url %}
-                                                    <img class="flag-icon-img" src="{{ home.flag_url }}" alt="{{ home.name }}">
+                                                    <img class="flag-img flag-icon-img" data-group="{{ group.id }}" data-original="{{ match.home_team }}" src="{{ home.flag_url }}" alt="{{ home.name }}">
                                                 {% else %}
-                                                    <img class="flag-img flag-icon-img" data-group="{{ group.id }}" data-original="{{ home.name }}" src="" style="display: none;">
+                                                    <img class="flag-img flag-icon-img" data-group="{{ group.id }}" data-original="{{ match.home_team }}" src="" style="display: none;">
                                                 {% endif %}
                                             </div>
                                         </td>
@@ -557,11 +708,11 @@
                                         <td class="text-start ps-3 py-2 match-away-cell">
                                             <div class="d-flex align-items-center justify-content-start gap-2">
                                                 {% if away.flag_url %}
-                                                    <img class="flag-icon-img" src="{{ away.flag_url }}" alt="{{ away.name }}">
+                                                    <img class="flag-img flag-icon-img" data-group="{{ group.id }}" data-original="{{ match.away_team }}" src="{{ away.flag_url }}" alt="{{ away.name }}">
                                                 {% else %}
-                                                    <img class="flag-img flag-icon-img" data-group="{{ group.id }}" data-original="{{ away.name }}" src="" style="display: none;">
+                                                    <img class="flag-img flag-icon-img" data-group="{{ group.id }}" data-original="{{ match.away_team }}" src="" style="display: none;">
                                                 {% endif %}
-                                                <span class="fw-bold text-white fs-6 text-nowrap team-name-display" data-group="{{ group.id }}" data-original="{{ away.name }}">{{ away.name }}</span>
+                                                <span class="fw-bold text-white fs-6 text-nowrap team-name-display" data-group="{{ group.id }}" data-original="{{ match.away_team }}">{{ away.name }}</span>
                                             </div>
                                         </td>
                                         
@@ -999,7 +1150,12 @@
         <div id="mobile-save-status" class="small text-truncate flex-grow-1" style="font-size: 0.78rem; color: #FACC15;">
             Fyll i alla tips
         </div>
-        <button type="submit" id="mobile-save-predictions-btn" class="btn btn-emerald px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0" style="font-size: 0.84rem;" {% if not is_saved %}disabled{% endif %}>
+        {% if not is_saved %}
+        <button type="submit" id="mobile-save-draft-btn" class="btn px-2.5 py-2 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 flex-shrink-0" style="font-size: 0.8rem; background:#172554; border:1px solid #1D4ED8; color:#DBEAFE;" onclick="document.getElementById('saveModeInput').value='draft';" disabled>
+            <i class="fa-regular fa-floppy-disk"></i><span>Utkast</span>
+        </button>
+        {% endif %}
+        <button type="submit" id="mobile-save-predictions-btn" class="btn btn-emerald px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0" style="font-size: 0.84rem;" onclick="document.getElementById('saveModeInput').value='submit';" {% if not is_saved %}disabled{% endif %}>
             <i class="fa-solid fa-floppy-disk"></i><span>{% if is_saved %}Spara tips{% else %}Spara{% endif %}</span>
         </button>
     </div>
@@ -1131,9 +1287,12 @@
 
                 sortedTeams.forEach((team, index) => {
                     const s = stats[team];
-                    const flagCode = getFlagCode(team);
-                    const flagHtml = flagCode 
-                        ? `<img src="https://flagcdn.com/w80/${flagCode}.png" width="20" height="14" class="shadow-sm flex-shrink-0" style="border-radius: 2px; object-fit: cover;">` 
+                    const pqSlot = (window.__pqResolvedSlots && window.__pqResolvedSlots[team]) ? window.__pqResolvedSlots[team] : null;
+                    const displayTeam = pqSlot ? pqSlot.name : team;
+                    const flagCode = getFlagCode(displayTeam);
+                    const flagSrc = (pqSlot && pqSlot.flag) ? pqSlot.flag : (flagCode ? `https://flagcdn.com/w80/${flagCode}.png` : '');
+                    const flagHtml = flagSrc 
+                        ? `<img src="${flagSrc}" width="20" height="14" class="shadow-sm flex-shrink-0" style="border-radius: 2px; object-fit: cover;">` 
                         : '';
 
                     let borderStyle = 'border-bottom: none !important;';
@@ -1201,7 +1360,7 @@
                             <td class="text-center py-2 px-0 fw-bold" style="font-size: 0.76rem; width: 22px;">${index + 1}</td>
                             <td class="fw-semibold px-1 py-2 text-truncate text-start col-team-cell" style="font-size: 0.84rem; width: 130px;">
                                 <div class="d-flex align-items-center" style="gap: 5px;">
-                                    ${flagHtml}<span class="text-truncate">${team}</span>
+                                    ${flagHtml}<span class="text-truncate">${displayTeam}</span>
                                 </div>
                             </td>
                             <td class="text-center py-2 px-0" style="font-size: 0.8rem; width: 28px;">${s.played}</td>
@@ -1724,6 +1883,33 @@
             let totalCompleted = 0;
             let missingDetails = [];
 
+            // 0. Pre-Qualifying (Förkval) ties
+            const pqTiesData = {{ pre_qualifying_ties_json|default:"[]"|safe }};
+            let missingPqCount = 0;
+            pqTiesData.forEach(tie => {
+                if (!tie.leg1_id) return;
+                totalRequired++;
+                const h1 = document.querySelector(`input[name="home_${tie.leg1_id}"]`)?.value.trim() ?? '';
+                const a1 = document.querySelector(`input[name="away_${tie.leg1_id}"]`)?.value.trim() ?? '';
+                const h2 = tie.leg2_id ? (document.querySelector(`input[name="home_${tie.leg2_id}"]`)?.value.trim() ?? '') : '0';
+                const a2 = tie.leg2_id ? (document.querySelector(`input[name="away_${tie.leg2_id}"]`)?.value.trim() ?? '') : '0';
+                const pen = document.getElementById(`pq-pen-input-${tie.tie_code}`)?.value.trim() ?? '';
+                if (h1 !== '' && a1 !== '' && !isNaN(h1) && !isNaN(a1) && h2 !== '' && a2 !== '' && !isNaN(h2) && !isNaN(a2)) {
+                    const aggA = tie.leg2_reversed ? (parseInt(h1, 10) + parseInt(a2, 10)) : (parseInt(h1, 10) + parseInt(h2, 10));
+                    const aggB = tie.leg2_reversed ? (parseInt(a1, 10) + parseInt(h2, 10)) : (parseInt(a1, 10) + parseInt(a2, 10));
+                    if (aggA !== aggB || pen !== '') {
+                        totalCompleted++;
+                    } else {
+                        missingPqCount++;
+                    }
+                } else {
+                    missingPqCount++;
+                }
+            });
+            if (missingPqCount > 0) {
+                missingDetails.push(`${missingPqCount} förkvalsmöt${missingPqCount > 1 ? 'en' : 'e'}`);
+            }
+
             // 1. Group matches
             const groupInputs = document.querySelectorAll('input.match-input[data-group]');
             const matchIds = new Set();
@@ -1804,8 +1990,13 @@
             }
 
             const isAllComplete = (totalRequired > 0 && totalCompleted === totalRequired);
+            const saveDraftBtn = document.getElementById('save-draft-btn');
+            const mobileSaveDraftBtn = document.getElementById('mobile-save-draft-btn');
             const mobileSaveBtn = document.getElementById('mobile-save-predictions-btn');
             const mobileStatusEl = document.getElementById('mobile-save-status');
+
+            if (saveDraftBtn) saveDraftBtn.disabled = (totalCompleted === 0);
+            if (mobileSaveDraftBtn) mobileSaveDraftBtn.disabled = (totalCompleted === 0);
 
             if (isAllComplete) {
                 if (saveBtn) saveBtn.disabled = false;
@@ -2301,9 +2492,167 @@
             });
         });
 
+        const pqTiesConfig = {{ pre_qualifying_ties_json|default:"[]"|safe }};
+
+        function updatePreQualifyingTies() {
+            if (!pqTiesConfig || !pqTiesConfig.length) return;
+            const resolvedSlots = {}; // e.g. 'Winner QF1' -> {name, flag}
+            let allTiesComplete = true;
+
+            pqTiesConfig.forEach(tie => {
+                const tc = tie.tie_code;
+                const h1El = tie.leg1_id ? document.querySelector(`input[name="home_${tie.leg1_id}"]`) : null;
+                const a1El = tie.leg1_id ? document.querySelector(`input[name="away_${tie.leg1_id}"]`) : null;
+                const h2El = tie.leg2_id ? document.querySelector(`input[name="home_${tie.leg2_id}"]`) : null;
+                const a2El = tie.leg2_id ? document.querySelector(`input[name="away_${tie.leg2_id}"]`) : null;
+                const penInput = document.getElementById(`pq-pen-input-${tc}`);
+                const penWrap = document.getElementById(`pq-pen-wrap-${tc}`);
+                const scoreEl = document.getElementById(`pq-agg-score-${tc}`);
+                const outcomeEl = document.getElementById(`pq-agg-outcome-${tc}`);
+
+                const h1 = h1El ? h1El.value.trim() : '';
+                const a1 = a1El ? a1El.value.trim() : '';
+                const h2 = h2El ? h2El.value.trim() : '0';
+                const a2 = a2El ? a2El.value.trim() : '0';
+
+                const legsFilled = (h1 !== '' && a1 !== '' && !isNaN(h1) && !isNaN(a1) && h2 !== '' && a2 !== '' && !isNaN(h2) && !isNaN(a2));
+                if (!legsFilled) {
+                    allTiesComplete = false;
+                    if (scoreEl) scoreEl.textContent = 'Fyll i båda matcherna';
+                    if (outcomeEl) outcomeEl.innerHTML = '';
+                    if (penWrap) penWrap.classList.add('d-none');
+                    return;
+                }
+
+                const aggA = tie.leg2_reversed ? (parseInt(h1, 10) + parseInt(a2, 10)) : (parseInt(h1, 10) + parseInt(h2, 10));
+                const aggB = tie.leg2_reversed ? (parseInt(a1, 10) + parseInt(h2, 10)) : (parseInt(a1, 10) + parseInt(a2, 10));
+                if (scoreEl) scoreEl.textContent = `${tie.team_a} ${aggA} – ${aggB} ${tie.team_b}`;
+
+                let winner = null, loser = null;
+                if (aggA > aggB) {
+                    winner = { name: tie.team_a, flag: tie.team_a_flag };
+                    loser = { name: tie.team_b, flag: tie.team_b_flag };
+                    if (penWrap) penWrap.classList.add('d-none');
+                    if (penInput) penInput.value = '';
+                } else if (aggB > aggA) {
+                    winner = { name: tie.team_b, flag: tie.team_b_flag };
+                    loser = { name: tie.team_a, flag: tie.team_a_flag };
+                    if (penWrap) penWrap.classList.add('d-none');
+                    if (penInput) penInput.value = '';
+                } else {
+                    if (penWrap) penWrap.classList.remove('d-none');
+                    const penVal = penInput ? penInput.value.trim() : '';
+                    if (penVal === tie.team_a) {
+                        winner = { name: tie.team_a, flag: tie.team_a_flag };
+                        loser = { name: tie.team_b, flag: tie.team_b_flag };
+                    } else if (penVal === tie.team_b) {
+                        winner = { name: tie.team_b, flag: tie.team_b_flag };
+                        loser = { name: tie.team_a, flag: tie.team_a_flag };
+                    } else {
+                        allTiesComplete = false;
+                    }
+                }
+
+                if (winner && loser) {
+                    resolvedSlots[`Winner ${tc}`] = winner;
+                    resolvedSlots[`Loser ${tc}`] = loser;
+                    if (outcomeEl) {
+                        outcomeEl.innerHTML = `<span class="badge rounded-pill px-2 py-1 font-monospace" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;"><i class="fa-solid fa-check me-1"></i>${winner.name} &rarr; ${tie.winner_to || ''}</span>`;
+                    }
+                } else if (outcomeEl) {
+                    outcomeEl.innerHTML = `<span class="badge rounded-pill px-2 py-1 font-monospace" style="background:#451A03;border:1px solid #B45309;color:#FEF3C7;">Välj straffvinnare</span>`;
+                }
+            });
+
+            // Publish resolved slots for standings tables & ranking helpers
+            window.__pqResolvedSlots = resolvedSlots;
+
+            // Update Förkval tab glow
+            const pqTab = document.getElementById('pre-qualifying-tab');
+            if (pqTab) {
+                pqTab.classList.remove('nav-glow-green', 'nav-glow-red', 'nav-glow-blue');
+                pqTab.classList.add(allTiesComplete ? 'nav-glow-green' : 'nav-glow-red');
+            }
+
+            // Live-substitute Winner/Loser QF1-4 in Group A-I match rows and standings tables
+            const unresolvedGroupIds = new Set();
+            document.querySelectorAll('.team-name-display[data-original]').forEach(el => {
+                const orig = el.getAttribute('data-original') || '';
+                if (/^(Winner|Loser)\s+QF\d+$/i.test(orig)) {
+                    const slot = resolvedSlots[orig];
+                    if (slot) {
+                        el.textContent = slot.name;
+                        el.setAttribute('title', `${slot.name} (${orig})`);
+                    } else {
+                        el.textContent = orig;
+                        const gid = el.getAttribute('data-group');
+                        if (gid) unresolvedGroupIds.add(gid);
+                    }
+                }
+            });
+            document.querySelectorAll('img.flag-img[data-original]').forEach(img => {
+                const orig = img.getAttribute('data-original') || '';
+                if (/^(Winner|Loser)\s+QF\d+$/i.test(orig)) {
+                    const slot = resolvedSlots[orig];
+                    const fCode = slot ? getFlagCode(slot.name) : '';
+                    const flagUrl = slot ? (slot.flag || (fCode ? `https://flagcdn.com/w80/${fCode}.png` : '')) : '';
+                    if (slot && flagUrl) {
+                        img.src = flagUrl;
+                        img.alt = slot.name;
+                        img.style.display = 'inline-block';
+                    } else {
+                        img.style.display = 'none';
+                    }
+                }
+            });
+
+            // Refresh all group standings tables so resolved team names & flags appear immediately
+            Object.keys(groupsData).forEach(groupId => {
+                recalculateStandings(groupId);
+            });
+
+            // Toggle subtle amber prompt banner in groups containing unresolved Förkval slots
+            document.querySelectorAll('.pq-group-prompt[data-group-id]').forEach(banner => {
+                const gid = banner.getAttribute('data-group-id');
+                if (unresolvedGroupIds.has(gid)) {
+                    banner.classList.remove('d-none');
+                    banner.classList.add('d-flex');
+                } else {
+                    banner.classList.add('d-none');
+                    banner.classList.remove('d-flex');
+                }
+            });
+        }
+
+        document.querySelectorAll('input.prequal-input').forEach(inp => {
+            inp.addEventListener('input', () => {
+                hasUserEdited = true;
+                updatePreQualifyingTies();
+                validateAllPredictionsFilled();
+            });
+        });
+
+        document.querySelectorAll('.pq-pen-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                hasUserEdited = true;
+                const tc = btn.getAttribute('data-tie-code');
+                const w = btn.getAttribute('data-winner');
+                const penInput = document.getElementById(`pq-pen-input-${tc}`);
+                if (penInput) penInput.value = w;
+                document.querySelectorAll(`.pq-pen-btn[data-tie-code="${tc}"]`).forEach(b => {
+                    const isSel = b.getAttribute('data-winner') === w;
+                    b.classList.toggle('btn-emerald', isSel);
+                    b.classList.toggle('btn-outline-warning', !isSel);
+                });
+                updatePreQualifyingTies();
+                validateAllPredictionsFilled();
+            });
+        });
+
         Object.keys(groupsData).forEach(groupId => {
             recalculateStandings(groupId);
         });
+        updatePreQualifyingTies();
         updateHostsRanking();
         updateKnockoutTree();
         updateActualKnockoutTree();

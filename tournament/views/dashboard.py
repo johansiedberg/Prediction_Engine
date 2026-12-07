@@ -16,6 +16,8 @@ from tournament.services.scoring import (
     get_knockout_stage_point_value,
     get_third_place_qualifying_point_value,
     evaluate_knockout_prediction_match,
+    is_pre_qualifying_stage,
+    evaluate_pre_qualifying_ties,
 )
 from tournament.services.analytics import generate_ai_match_analysis
 from tournament.services.cache_service import (
@@ -116,10 +118,13 @@ def dashboard_view(request):
         for m in g.matches.all():
             m.tournament = active_tournament
 
-    knockout_stages = list(active_tournament.knockout_stages.prefetch_related('matches').order_by('order', 'id'))
-    for ks in knockout_stages:
+    all_ko_stages = list(active_tournament.knockout_stages.prefetch_related('matches').order_by('order', 'id'))
+    for ks in all_ko_stages:
         for m in ks.matches.all():
             m.tournament = active_tournament
+    pre_qualifying_stages = [ks for ks in all_ko_stages if is_pre_qualifying_stage(ks)]
+    pq_stage_ids = {ks.id for ks in pre_qualifying_stages}
+    knockout_stages = [ks for ks in all_ko_stages if ks.id not in pq_stage_ids]
 
     groups_data = {}
     group_matches = {}
@@ -217,12 +222,16 @@ def dashboard_view(request):
                         defaults={'answer': ans_val}
                     )
 
-        TournamentSubmission.objects.update_or_create(
-            tournament=active_tournament,
-            player=request.user,
-            defaults={'is_saved': True, 'is_verified': False}
-        )
-        messages.success(request, "Dina tips har sparats och skickats för verifiering av Pool-Admin!")
+        save_mode = request.POST.get('save_mode', 'submit').strip()
+        if save_mode == 'draft':
+            messages.success(request, "💾 Ditt utkast har sparats! Fortsätt tippa och klicka 'Spara för verifiering' när alla matcher är ifyllda.")
+        else:
+            TournamentSubmission.objects.update_or_create(
+                tournament=active_tournament,
+                player=request.user,
+                defaults={'is_saved': True, 'is_verified': False}
+            )
+            messages.success(request, "Dina tips har sparats och skickats för verifiering av Pool-Admin!")
         invalidate_tournament_cache(active_tournament.id)
         if post_active_tab:
             return redirect(f'/dashboard/?tab=predictions&active_tab={post_active_tab}')
@@ -896,8 +905,37 @@ def dashboard_view(request):
     else:
         thirds_prediction_status = None
 
-    # Knockout (Initial bracket) status
-    initial_ko_matches = [m for m in all_matches if m.stage_id is not None]
+    # Pre-Qualifying (Förkval) evaluation & status
+    pq_matches_list = [m for m in all_matches if m.stage_id in pq_stage_ids]
+    pre_qualifying_eval = evaluate_pre_qualifying_ties(pq_matches_list, user_predictions, point_system) if pq_matches_list else None
+    pre_qualifying_ties = pre_qualifying_eval['ties'] if pre_qualifying_eval else []
+    if not pre_qualifying_ties:
+        pre_qualifying_prediction_status = None
+    else:
+        pq_all_complete = all(t['is_pred_complete'] for t in pre_qualifying_ties)
+        pre_qualifying_prediction_status = 'green' if pq_all_complete else 'red'
+
+    pre_qualifying_ties_json_list = []
+    for t in pre_qualifying_ties:
+        l1 = t['leg1']['match'] if t.get('leg1') else None
+        l2 = t['leg2']['match'] if t.get('leg2') else None
+        pre_qualifying_ties_json_list.append({
+            'tie_code': t['tie_code'],
+            'winner_to': t['winner_to'],
+            'loser_to': t['loser_to'],
+            'team_a': t['team_a'].get('name', ''),
+            'team_a_code': t['team_a'].get('code', ''),
+            'team_a_flag': t['team_a'].get('flag_url', ''),
+            'team_b': t['team_b'].get('name', ''),
+            'team_b_code': t['team_b'].get('code', ''),
+            'team_b_flag': t['team_b'].get('flag_url', ''),
+            'leg1_id': str(l1.id) if l1 else '',
+            'leg2_id': str(l2.id) if l2 else '',
+            'leg2_reversed': bool(l1 and l2 and l2.away_team.strip().lower() == l1.home_team.strip().lower()),
+        })
+
+    # Knockout (Initial bracket) status — post-group stages only
+    initial_ko_matches = [m for m in all_matches if m.stage_id is not None and m.stage_id not in pq_stage_ids]
     if not initial_ko_matches:
         knockout_prediction_status = 'blue'
     else:
@@ -934,6 +972,10 @@ def dashboard_view(request):
                 break
         sidebets_prediction_status = 'green' if sb_complete else 'red'
 
+    # Default Mina Tips to Förkval when Pre-Qualifying exists and no explicit sub-tab was requested
+    if pre_qualifying_ties and not active_tab and pre_qualifying_prediction_status != 'green':
+        active_tab = 'pre_qualifying'
+
     context = {
         'active_tournament': active_tournament,
         'active_league': active_league,
@@ -958,6 +1000,12 @@ def dashboard_view(request):
         'has_initial_predictions_incomplete': not is_saved,
         'has_actual_knockout_incomplete': bool(is_in_actual_knockout_window and not is_actual_knockout_saved),
         'has_any_predictions_incomplete': bool((not is_saved) or (is_in_actual_knockout_window and not is_actual_knockout_saved)),
+        'pre_qualifying_stages': pre_qualifying_stages,
+        'pre_qualifying_ties': pre_qualifying_ties,
+        'pre_qualifying_full_data': pre_qualifying_eval,
+        'pre_qualifying_prediction_status': pre_qualifying_prediction_status,
+        'pre_qualifying_ties_json': json.dumps(pre_qualifying_ties_json_list),
+        'total_pq_pts': pre_qualifying_eval['total_pq_pts'] if pre_qualifying_eval else 0,
         'group_prediction_statuses': group_prediction_statuses,
         'thirds_prediction_status': thirds_prediction_status,
         'knockout_prediction_status': knockout_prediction_status,

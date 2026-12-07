@@ -13,7 +13,27 @@ It serves as the definitive reference for developers and the autonomous **AntiGr
 
 ---
 
-## [v2.13.0] - 2026-12-07 (Current Release)
+## [v2.14.0] - 2026-12-08 (Current Release)
+
+### 🎯 Milestone Highlights
+- **Two-Legged Pre-Qualifying (Förkval) Stage — End-to-End Architecture**:
+  - **Blueprint Schema & Canonical Nations League QF1–QF4**: Added `PreQualifyingMatchEntry` and `pre_qualifying_matches` in [`tournament_prospect_schema.py`](tournament/schemas/tournament_prospect_schema.py), canonical two-legged QF1–QF4 schedule (`25–30 Mar 2027`) in [`FormatBlueprintService`](tournament/services/format_blueprint_service.py), and full population in [`MatchesKnockoutAgent`](tournament/services/matches_knockout_agent.py) (`209` total matches for UEFA Euro 2028 qualifying).
+  - **Live Tournament Conversion & Two-Legged Aggregate Resolver**: Updated [`convert_scanned_to_live_tournament`](tournament/services/scout_service.py) to create an `order=0` Pre-Qualifying stage with tie metadata in `Match.box_score_data` while preserving dynamic `Winner/Loser QF1–4` fixtures inside Groups A–I; extended [`BracketResolverService`](tournament/services/bracket_resolver.py) with `resolve_two_legged_tie()` (strict aggregate score, no away goals rule, Leg 2 `penalty_winner` tiebreaker).
+  - **Shared Scoring & Leaderboard Aggregation**: Added `is_pre_qualifying_stage()` and `evaluate_pre_qualifying_ties()` in [`scoring.py`](tournament/services/scoring.py) and separated Pre-Qualifying stages from post-group knockouts in [`cache_service.py`](tournament/services/cache_service.py) and [`dashboard.py`](tournament/views/dashboard.py) so all 8 legs + 4 tie-winner bonuses roll into Dashboard & Leaderboard totals with zero double-counting.
+  - **Player UI — Mina Tips, Resultat & Spara utkast (Save Draft)**:
+    - Added dedicated **`Förkval`** pill first before **Grupp A** in [`predictions_content.html`](templates/tournament/predictions_content.html) and before **Gruppspel** in [`index.html`](templates/tournament/index.html) with 4 Tie Cards, live aggregate readout, conditional Leg 2 penalty selector, and real-time nation + flag substitution into Groups A–I match rows and standings tables.
+    - Added **"Spara utkast"** (`save_mode=draft`) to desktop and mobile toolbars so players can save partial Förkval/group progress before all 209 matches are complete.
+  - **Engine Admin Deepscan Card Presentation Polish**: Fixed `draw_done`/`fixtures_done` gating in [`engine_admin/dashboard.py`](tournament/views/engine_admin/dashboard.py) and [`engine_admin.html`](templates/tournament/engine_admin.html) to display drawn groups & schedules on `GRADE_B` prospects, added the **Förkval / Pre-Qualifying** accordion block, fixed emblem `referrerpolicy`, and enforced 8px badge icon spacing.
+  - Added 3 E2E & unit tests in [`tournament/test_pre_qualifying.py`](tournament/test_pre_qualifying.py) (13/13 passing across scout + pre-qualifying suites).
+
+### 📋 Commits from DEV (v2.13.0 -> v2.14.0)
+| Commit SHA | Type | Description |
+| :--- | :--- | :--- |
+| `pending` | `feat(prequal)` | Two-legged Pre-Qualifying (Förkval) stage across scout, Engine Admin, Mina Tips, Resultat, Leaderboard, and draft saving |
+
+---
+
+## [v2.13.0] - 2026-12-07
 
 ### 🎯 Milestone Highlights
 - **Universal Multi-Page Tournament Deepscan & 60s Timeout**:
@@ -27,7 +47,7 @@ It serves as the definitive reference for developers and the autonomous **AntiGr
 ### 📋 Commits from DEV (v2.12.0 -> v2.13.0)
 | Commit SHA | Type | Description |
 | :--- | :--- | :--- |
-| `pending` | `feat(scout)` | Universal multi-page deepscan, live-data-first blueprints, combined matrix mining, and 60s timeout |
+| `0ebab5c` | `feat(scout)` | Universal multi-page deepscan, live-data-first blueprints, combined matrix mining, and 60s timeout |
 
 ---
 

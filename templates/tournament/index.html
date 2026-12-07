@@ -581,8 +581,15 @@
                             
                             <!-- Sub-nav Pills (No Emojis) -->
                             <ul class="nav nav-pills gap-2 flex-wrap" id="resultsSubNav" role="tablist">
+                                {% if pre_qualifying_full_data and pre_qualifying_full_data.ties %}
                                 <li class="nav-item" role="presentation">
-                                    <button class="nav-link active px-3 py-2 fw-bold small" id="res-sub-groupstage-tab" data-bs-toggle="pill" data-bs-target="#res-sub-groupstage" type="button" role="tab">
+                                    <button class="nav-link active px-3 py-2 fw-bold small" id="res-sub-prequal-tab" data-bs-toggle="pill" data-bs-target="#res-sub-prequal" type="button" role="tab">
+                                        Förkval
+                                    </button>
+                                </li>
+                                {% endif %}
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link {% if not pre_qualifying_full_data or not pre_qualifying_full_data.ties %}active{% endif %} px-3 py-2 fw-bold small" id="res-sub-groupstage-tab" data-bs-toggle="pill" data-bs-target="#res-sub-groupstage" type="button" role="tab">
                                         Gruppspel
                                     </button>
                                 </li>
@@ -620,9 +627,108 @@
 
                         <!-- Sub-tab Contents Container -->
                         <div class="tab-content" id="resultsSubNavContent">
+
+                            {% if pre_qualifying_full_data and pre_qualifying_full_data.ties %}
+                            <!-- 0. FÖRKVAL (PRE-QUALIFYING TWO-LEGGED TIES) -->
+                            <div class="tab-pane fade show active" id="res-sub-prequal" role="tabpanel">
+                                <div class="p-3.5 rounded-4 mb-4" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(59, 130, 246, 0.25);">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-secondary border-opacity-20 flex-wrap gap-2">
+                                        <h5 class="fw-extrabold text-white mb-0 d-inline-flex align-items-center">
+                                            <span class="badge d-inline-flex align-items-center px-3 py-1.5 fs-6" style="background:#172554;border:1px solid #1D4ED8;color:#DBEAFE;">
+                                                <i class="fa-solid fa-layer-group me-2"></i>Förkval &mdash; Nations League Kvartsfinaler
+                                            </span>
+                                        </h5>
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <span class="badge bg-dark text-warning border border-warning border-opacity-30 px-3 py-1.5 fw-bold" style="font-size: 0.8rem;">
+                                                Matcher: <strong class="fs-6 ms-1">{{ pre_qualifying_full_data.total_match_pts }}p</strong>
+                                            </span>
+                                            <span class="badge bg-dark text-info border border-info border-opacity-30 px-3 py-1.5 fw-bold" style="font-size: 0.8rem;">
+                                                Kvalbonus: <strong class="fs-6 ms-1">{{ pre_qualifying_full_data.total_tie_bonus_pts }}p</strong>
+                                            </span>
+                                            <span class="badge bg-dark text-emerald border border-emerald border-opacity-40 px-3 py-1.5 fw-bold" style="font-size: 0.8rem;">
+                                                Totalt: <strong class="fs-6 ms-1">{{ pre_qualifying_full_data.total_pq_pts }}p</strong>
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div class="row g-3">
+                                        {% for tie in pre_qualifying_full_data.ties %}
+                                        <div class="col-12 col-xl-6">
+                                            <div class="p-3 rounded-4 h-100" style="background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(255, 255, 255, 0.08);">
+                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom border-secondary border-opacity-20">
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <span class="badge rounded-pill px-2.5 py-1 font-monospace fw-bold" style="background:#0F172A;border:1px solid #3B82F6;color:#93C5FD;">{{ tie.tie_code }}</span>
+                                                        <span class="fw-bold text-white small">{{ tie.team_a.name }} vs {{ tie.team_b.name }}</span>
+                                                    </div>
+                                                    <span class="badge bg-dark text-warning border border-warning border-opacity-30 font-monospace">{{ tie.tie_total_pts }}p</span>
+                                                </div>
+
+                                                <div class="table-responsive rounded-3 border border-secondary border-opacity-15 mb-2.5">
+                                                    <table class="table table-dark table-hover align-middle mb-0 text-nowrap" style="font-size: 0.78rem;">
+                                                        <thead class="text-uppercase border-bottom border-secondary border-opacity-30" style="font-size: 0.68rem;">
+                                                            <tr>
+                                                                <th class="py-2 px-2 text-secondary">Match</th>
+                                                                <th class="py-2 px-2 text-white">Lag</th>
+                                                                <th class="py-2 px-2 text-center text-success" style="background: rgba(16, 185, 129, 0.08);">Resultat</th>
+                                                                <th class="py-2 px-2 text-center text-info">Ditt Tips</th>
+                                                                <th class="py-2 px-2 text-end text-warning">Poäng</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% if tie.leg1 %}
+                                                            <tr>
+                                                                <td class="px-2 text-secondary font-monospace">M1 &bull; {{ tie.leg1.match.date_time|date:"d/m H:i" }}</td>
+                                                                <td class="px-2 fw-bold text-white">{{ tie.leg1.home.name }} &ndash; {{ tie.leg1.away.name }}</td>
+                                                                <td class="px-2 text-center fw-bold text-success font-monospace">{% if tie.leg1.is_finished %}{{ tie.leg1.match.home_goals }} &ndash; {{ tie.leg1.match.away_goals }}{% else %}-{% endif %}</td>
+                                                                <td class="px-2 text-center text-info font-monospace">{% if tie.leg1.pred %}{{ tie.leg1.pred.home_goals }} &ndash; {{ tie.leg1.pred.away_goals }}{% else %}-{% endif %}</td>
+                                                                <td class="px-2 text-end fw-bold text-warning font-monospace">{{ tie.leg1.pts }}p</td>
+                                                            </tr>
+                                                            {% endif %}
+                                                            {% if tie.leg2 %}
+                                                            <tr>
+                                                                <td class="px-2 text-secondary font-monospace">M2 &bull; {{ tie.leg2.match.date_time|date:"d/m H:i" }}</td>
+                                                                <td class="px-2 fw-bold text-white">{{ tie.leg2.home.name }} &ndash; {{ tie.leg2.away.name }}</td>
+                                                                <td class="px-2 text-center fw-bold text-success font-monospace">{% if tie.leg2.is_finished %}{{ tie.leg2.match.home_goals }} &ndash; {{ tie.leg2.match.away_goals }}{% if tie.act_penalty_winner %} <span class="text-warning small">({{ tie.act_penalty_winner }})</span>{% endif %}{% else %}-{% endif %}</td>
+                                                                <td class="px-2 text-center text-info font-monospace">{% if tie.leg2.pred %}{{ tie.leg2.pred.home_goals }} &ndash; {{ tie.leg2.pred.away_goals }}{% if tie.pred_penalty_winner %} <span class="text-warning small">({{ tie.pred_penalty_winner }})</span>{% endif %}{% else %}-{% endif %}</td>
+                                                                <td class="px-2 text-end fw-bold text-warning font-monospace">{{ tie.leg2.pts }}p</td>
+                                                            </tr>
+                                                            {% endif %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+
+                                                <!-- Aggregate Outcome & Tie Bonus Bar -->
+                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3 font-monospace" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.74rem;">
+                                                    <div>
+                                                        <span class="text-secondary">Sammanlagt:</span>
+                                                        {% if tie.is_act_complete %}
+                                                            <strong class="text-white ms-1">{{ tie.team_a.name }} {{ tie.act_agg_a }}&ndash;{{ tie.act_agg_b }} {{ tie.team_b.name }}</strong>
+                                                            <span class="text-success ms-1">({{ tie.act_winner_name }} &rarr; {{ tie.winner_to }})</span>
+                                                        {% else %}
+                                                            <span class="text-secondary ms-1">Ej avgjort ännu</span>
+                                                        {% endif %}
+                                                    </div>
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        {% if tie.pred_winner_name %}
+                                                            <span class="text-info">Tippad: <strong>{{ tie.pred_winner_name }}</strong></span>
+                                                        {% endif %}
+                                                        {% if tie.is_correct_tie_winner %}
+                                                            <span class="badge rounded-pill px-2 py-0.5" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;">+{{ tie.tie_bonus_pts }}p Kvalbonus</span>
+                                                        {% elif tie.is_act_complete %}
+                                                            <span class="badge rounded-pill px-2 py-0.5 bg-secondary bg-opacity-25 text-secondary">0p Kvalbonus</span>
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
                             
                             <!-- A. GRUPPSPEL (Section Groupstage Side-by-Side) -->
-                            <div class="tab-pane fade show active" id="res-sub-groupstage" role="tabpanel">
+                            <div class="tab-pane fade {% if not pre_qualifying_full_data or not pre_qualifying_full_data.ties %}show active{% endif %}" id="res-sub-groupstage" role="tabpanel">
                                 <div class="d-flex flex-column gap-5">
                                     
                                     {% for item in group_stage_full_data %}

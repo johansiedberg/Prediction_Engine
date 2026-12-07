@@ -837,10 +837,10 @@
                                     <div class="d-flex align-items-start gap-3">
                                         <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0 p-1" style="width:84px;height:84px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-size:2.2rem;">
                                             {% if item.logo_url %}
-                                                <img src="{{ item.logo_url }}" alt="{{ item.prospect.name }} Logotype" class="img-fluid rounded" style="max-height:74px;max-width:74px;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+                                                <img src="{{ item.logo_url }}" alt="{{ item.prospect.name }} Logotype" referrerpolicy="no-referrer" class="img-fluid rounded" style="max-height:74px;max-width:74px;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
                                                 <span style="display:none;">{{ item.sport_icon }}</span>
                                             {% elif item.prospect.logo_url %}
-                                                <img src="{{ item.prospect.logo_url }}" alt="{{ item.prospect.name }} Logotype" class="img-fluid rounded" style="max-height:74px;max-width:74px;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+                                                <img src="{{ item.prospect.logo_url }}" alt="{{ item.prospect.name }} Logotype" referrerpolicy="no-referrer" class="img-fluid rounded" style="max-height:74px;max-width:74px;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
                                                 <span style="display:none;">{{ item.sport_icon }}</span>
                                             {% else %}
                                                 {{ item.sport_icon }}
@@ -851,42 +851,42 @@
                                             <div class="d-flex flex-wrap align-items-center gap-2">
                                                 <!-- Unified Status Badge -->
                                                 {% if item.unified_status == 'CONVERTED' %}
-                                                    <span class="badge rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;font-size:14px;">
-                                                        <i class="fa-solid fa-circle-check me-1 text-success"></i>Aktiverad
+                                                    <span class="badge d-inline-flex align-items-center rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;font-size:14px;">
+                                                        <i class="fa-solid fa-circle-check me-2 text-success"></i>Aktiverad
                                                     </span>
                                                 {% elif item.unified_status == 'WATCHLIST' %}
-                                                    <span class="badge rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#082f49;border:1px solid #0284c7;color:#bae6fd;font-size:14px;">
-                                                        <i class="fa-solid fa-eye me-1.5 text-info"></i>Bevakad, {{ item.rescan_date_str }}{% if item.survey_start_date_str %} (start: {{ item.survey_start_date_str }}){% endif %}
+                                                    <span class="badge d-inline-flex align-items-center rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#082f49;border:1px solid #0284c7;color:#bae6fd;font-size:14px;">
+                                                        <i class="fa-solid fa-eye me-2 text-info"></i>Bevakad, {{ item.rescan_date_str }}{% if item.survey_start_date_str %} (start: {{ item.survey_start_date_str }}){% endif %}
                                                     </span>
                                                     <button class="btn btn-link text-info p-0 text-decoration-none" style="font-size:0.75rem;" onclick="openSurveyDateModal({{ item.prospect.id }}, '{{ item.prospect.name|escapejs }}', '{{ item.survey_start_date_str }}')" title="Ändra startdatum för veckoscanning" aria-label="Startdatum">
                                                         <i class="fa-solid fa-calendar-days"></i>
                                                     </button>
                                                 {% elif item.unified_status == 'ARCHIVED' %}
-                                                    <span class="badge rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#450a0a;border:1px solid #b91c1c;color:#fee2e2;font-size:14px;">
-                                                        <i class="fa-solid fa-ban me-1 text-danger"></i>Ignorerad
+                                                    <span class="badge d-inline-flex align-items-center rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#450a0a;border:1px solid #b91c1c;color:#fee2e2;font-size:14px;">
+                                                        <i class="fa-solid fa-ban me-2 text-danger"></i>Ignorerad
                                                     </span>
                                                 {% elif item.unified_status == 'READY' %}
-                                                    <span class="badge rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;font-size:14px;">
-                                                        <i class="fa-solid fa-shield-check me-1 text-success"></i>Redo (100%)
+                                                    <span class="badge d-inline-flex align-items-center rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;font-size:14px;">
+                                                        <i class="fa-solid fa-shield-halved me-2 text-success"></i>Redo (100%)
                                                     </span>
                                                 {% elif item.unified_status == 'NOT_READY' %}
-                                                    <span class="badge rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#451a03;border:1px solid #d97706;color:#fef3c7;font-size:14px;">
-                                                        <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>Ej redo
+                                                    <span class="badge d-inline-flex align-items-center rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#451a03;border:1px solid #d97706;color:#fef3c7;font-size:14px;">
+                                                        <i class="fa-solid fa-triangle-exclamation me-2 text-warning"></i>Ej redo
                                                     </span>
                                                 {% else %}
-                                                    <span class="badge rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#1e293b;border:1px solid #475569;color:#cbd5e1;font-size:14px;">
-                                                        <i class="fa-solid fa-hourglass-start me-1 text-secondary"></i>Ej skannad
+                                                    <span class="badge d-inline-flex align-items-center rounded-pill px-3 py-1 font-monospace fw-bold" style="background:#1e293b;border:1px solid #475569;color:#cbd5e1;font-size:14px;">
+                                                        <i class="fa-solid fa-hourglass-start me-2 text-secondary"></i>Ej skannad
                                                     </span>
                                                 {% endif %}
                                                 
                                                 {% if item.days_to_start is not None %}
                                                     {% if item.days_to_start > 0 %}
-                                                    <span class="badge rounded-pill px-2.5 py-1 font-monospace" style="background:#0c1a2e;border:1px solid #1e40af;color:#bfdbfe;font-size:14px;">
-                                                        <i class="fa-regular fa-clock me-1"></i>Om {{ item.days_to_start }} dagar
+                                                    <span class="badge d-inline-flex align-items-center rounded-pill px-2.5 py-1 font-monospace" style="background:#0c1a2e;border:1px solid #1e40af;color:#bfdbfe;font-size:14px;">
+                                                        <i class="fa-regular fa-clock me-2"></i>Om {{ item.days_to_start }} dagar
                                                     </span>
                                                     {% elif item.days_to_start == 0 %}
-                                                    <span class="badge rounded-pill px-2.5 py-1 font-monospace animate-pulse" style="background:#450a0a;border:1px solid #b91c1c;color:#fee2e2;font-size:14px;">
-                                                        <i class="fa-solid fa-bolt me-1"></i>Startar idag!
+                                                    <span class="badge d-inline-flex align-items-center rounded-pill px-2.5 py-1 font-monospace animate-pulse" style="background:#450a0a;border:1px solid #b91c1c;color:#fee2e2;font-size:14px;">
+                                                        <i class="fa-solid fa-bolt me-2"></i>Startar idag!
                                                     </span>
                                                     {% endif %}
                                                 {% endif %}
@@ -1220,15 +1220,19 @@
                                                         <strong style="font-size:16px;">Gruppindelning &amp; Lag</strong>
                                                         
                                                         {% if item.scouting_stage == 'DEEP' %}
-                                                            {% if item.groups_count > 0 and item.teams_count > 0 and item.has_real_teams and item.prospect.completeness_grade == 'GRADE_A' and item.draw_done %}
+                                                            {% if item.groups_count > 0 and item.teams_count > 0 and item.has_real_teams and item.draw_done %}
                                                                 <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(255,255,255,0.08);color:#cbd5e1;">{{ item.groups_count }} gr &bull; {{ item.teams_count }} lag</span>
-                                                                <i class="fa-solid fa-circle-check text-success ms-2" style="margin-left:7px !important;font-size:16px;" title="Grupper &amp; Reella lag klara"></i>
+                                                                {% if item.prospect.completeness_grade == 'GRADE_A' %}
+                                                                    <i class="fa-solid fa-circle-check text-success ms-2" style="margin-left:7px !important;font-size:16px;" title="Grupper &amp; Reella lag klara och verifierade"></i>
+                                                                {% else %}
+                                                                    <i class="fa-solid fa-circle-check text-warning ms-2" style="margin-left:7px !important;font-size:16px;" title="Lottning klar ({{ item.groups_count }} grupper, {{ item.teams_count }} lag) — väntar extern verifiering"></i>
+                                                                {% endif %}
                                                             {% elif item.draw_date %}
-                                                                <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(255,255,255,0.08);color:#cbd5e1;">{{ item.groups_count }} gr &bull; {{ item.teams_count }} lag{% if item.prospect.completeness_grade != 'GRADE_A' %} (Platshållare){% endif %}</span>
+                                                                <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(255,255,255,0.08);color:#cbd5e1;">{{ item.groups_count }} gr &bull; {{ item.teams_count }} lag (Platshållare)</span>
                                                                 <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#fef08a;"><i class="fa-regular fa-calendar-check me-1.5"></i>Lottas {{ item.draw_date }}</span>
                                                                 <i class="fa-solid fa-clock text-warning ms-2" style="margin-left:7px !important;font-size:16px;" title="Lottas {{ item.draw_date }}"></i>
                                                             {% elif item.groups_count > 0 and item.teams_count > 0 %}
-                                                                <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(255,255,255,0.08);color:#cbd5e1;">{{ item.groups_count }} gr &bull; {{ item.teams_count }} lag{% if item.prospect.completeness_grade != 'GRADE_A' %} (Platshållare){% endif %}</span>
+                                                                <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(255,255,255,0.08);color:#cbd5e1;">{{ item.groups_count }} gr &bull; {{ item.teams_count }} lag (Platshållare)</span>
                                                                 <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(15,23,42,0.85);border:1px solid #475569;color:#94a3b8;"><i class="fa-solid fa-circle-question me-1.5 text-secondary"></i>Lottningsdatum ej fastställt</span>
                                                                 <i class="fa-solid fa-clock text-warning ms-2" style="margin-left:7px !important;font-size:16px;" title="Väntar lottning (Lottningsdatum ej fastställt ännu)"></i>
                                                             {% else %}
@@ -1246,7 +1250,7 @@
                                                 </h2>
                                                 <div id="collapseGroups-{{ item.prospect.id }}" class="accordion-collapse collapse">
                                                     <div class="accordion-body px-3 py-2.5">
-                                                        {% if item.groups and item.has_real_teams and item.prospect.completeness_grade == 'GRADE_A' and item.draw_done %}
+                                                        {% if item.groups and item.has_real_teams and item.draw_done %}
                                                          <div class="row g-2">
                                                              {% for g in item.groups %}
                                                              <div class="col-12 col-md-6">
@@ -1307,9 +1311,13 @@
                                                         <strong style="font-size:16px;">Matcher &amp; Slutspel</strong>
                                                         
                                                         {% if item.scouting_stage == 'DEEP' %}
-                                                            {% if item.matches_count > 0 and item.fixtures_done and item.has_real_teams and item.prospect.completeness_grade == 'GRADE_A' and item.draw_done %}
+                                                            {% if item.matches_count > 0 and item.fixtures_done and item.has_real_teams and item.draw_done %}
                                                                 <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(255,255,255,0.08);color:#cbd5e1;">{{ item.matches_count }} matcher</span>
-                                                                <i class="fa-solid fa-circle-check text-success ms-2" style="margin-left:7px !important;font-size:16px;" title="Spelschema &amp; Slutspelsträd fastställt"></i>
+                                                                {% if item.prospect.completeness_grade == 'GRADE_A' %}
+                                                                    <i class="fa-solid fa-circle-check text-success ms-2" style="margin-left:7px !important;font-size:16px;" title="Spelschema &amp; Slutspelsträd fastställt och verifierat"></i>
+                                                                {% else %}
+                                                                    <i class="fa-solid fa-circle-check text-warning ms-2" style="margin-left:7px !important;font-size:16px;" title="Spelschema hämtat ({{ item.matches_count }} matcher) — väntar extern verifiering"></i>
+                                                                {% endif %}
                                                             {% elif item.draw_date %}
                                                                 {% if item.matches_count > 0 %}
                                                                     <span class="badge ms-2 font-monospace" style="font-size:14px;background:rgba(255,255,255,0.08);color:#cbd5e1;">{{ item.matches_count }} matcher (Preliminärt)</span>
@@ -1335,14 +1343,66 @@
                                                 </h2>
                                                 <div id="collapseFixtures-{{ item.prospect.id }}" class="accordion-collapse collapse">
                                                     <div class="accordion-body px-3 py-2.5">
-                                                        {% if item.fixtures or item.knockouts %}
+                                                        {% if item.pre_qualifying_matches or item.fixtures or item.knockouts %}
+                                                            {% if item.pre_qualifying_matches %}
+                                                            <div class="mb-3">
+                                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                                                    <span class="fw-bold text-white small font-monospace text-uppercase d-inline-flex align-items-center" style="letter-spacing:0.5px;">
+                                                                        <i class="fa-solid fa-layer-group text-info me-2"></i>Förkval / Pre-Qualifying ({{ item.pre_qualifying_matches|length }} matcher)
+                                                                    </span>
+                                                                    <span class="badge d-inline-flex align-items-center font-monospace py-1 px-2 rounded-pill" style="font-size:0.7rem;background:#172554;border:1px solid #1D4ED8;color:#DBEAFE;">
+                                                                        <i class="fa-solid fa-arrows-left-right me-1.5"></i>Dubbelmöten &bull; Sammanlagt resultat (ingen bortamålsregel, förlängning + straffar)
+                                                                    </span>
+                                                                </div>
+                                                                <div class="d-flex flex-column gap-1.5">
+                                                                    {% for pq in item.pre_qualifying_matches %}
+                                                                    <div class="d-flex flex-wrap align-items-center justify-content-between p-2 rounded-3 font-monospace gap-2" style="background:rgba(23,37,84,0.35);border:1px solid rgba(59,130,246,0.28);font-size:0.82rem;">
+                                                                        <div class="d-flex align-items-center gap-2" style="min-width:130px;">
+                                                                            <span class="badge rounded-pill px-2 py-0.5" style="background:#0F172A;border:1px solid #3B82F6;color:#93C5FD;font-size:0.74rem;">
+                                                                                {{ pq.tie_code|default:pq.match_code }} &bull; M{{ pq.leg|default:1 }}
+                                                                            </span>
+                                                                        </div>
+                                                                        <div class="d-flex align-items-center justify-content-center flex-grow-1 mx-2" style="gap: 10px; min-width: 0;">
+                                                                            <div class="d-flex align-items-center justify-content-end text-end" style="flex: 1 1 0%; min-width: 0; gap: 8px;">
+                                                                                <span class="fw-bold text-white text-truncate" title="{{ pq.home_team }}">{{ pq.home_team }}</span>
+                                                                                {% if pq.home_team_flag_url %}
+                                                                                    <img src="{{ pq.home_team_flag_url }}" style="width:18px;height:13px;object-fit:cover;" class="rounded-1 border border-secondary border-opacity-30 flex-shrink-0" alt="">
+                                                                                {% elif pq.home_team_code and pq.home_team_code|length <= 6 %}
+                                                                                    <img src="https://flagcdn.com/w40/{{ pq.home_team_code|lower }}.png" loading="lazy" style="width:18px;height:13px;object-fit:cover;" class="rounded-1 border border-secondary border-opacity-30 flex-shrink-0" alt="">
+                                                                                {% endif %}
+                                                                            </div>
+                                                                            <span class="text-info fw-bold flex-shrink-0">vs</span>
+                                                                            <div class="d-flex align-items-center justify-content-start text-start" style="flex: 1 1 0%; min-width: 0; gap: 8px;">
+                                                                                {% if pq.away_team_flag_url %}
+                                                                                    <img src="{{ pq.away_team_flag_url }}" style="width:18px;height:13px;object-fit:cover;" class="rounded-1 border border-secondary border-opacity-30 flex-shrink-0" alt="">
+                                                                                {% elif pq.away_team_code and pq.away_team_code|length <= 6 %}
+                                                                                    <img src="https://flagcdn.com/w40/{{ pq.away_team_code|lower }}.png" loading="lazy" style="width:18px;height:13px;object-fit:cover;" class="rounded-1 border border-secondary border-opacity-30 flex-shrink-0" alt="">
+                                                                                {% endif %}
+                                                                                <span class="fw-bold text-white text-truncate" title="{{ pq.away_team }}">{{ pq.away_team }}</span>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div class="d-flex align-items-center gap-2 ms-auto">
+                                                                            {% if pq.date_time %}
+                                                                            <span class="text-info small">{{ pq.date_time }}</span>
+                                                                            {% endif %}
+                                                                            {% if pq.winner_to and pq.loser_to %}
+                                                                            <span class="badge rounded-pill px-2 py-0.5" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;font-size:0.7rem;" title="Sammanlagd vinnare går till {{ pq.winner_to }}, förlorare till {{ pq.loser_to }}">
+                                                                                W &rarr; {{ pq.winner_to }} &bull; L &rarr; {{ pq.loser_to }}
+                                                                            </span>
+                                                                            {% endif %}
+                                                                        </div>
+                                                                    </div>
+                                                                    {% endfor %}
+                                                                </div>
+                                                            </div>
+                                                            {% endif %}
                                                             {% if item.fixtures %}
                                                             <div class="mb-3">
                                                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                                                     <span class="fw-bold text-white small font-monospace text-uppercase" style="letter-spacing:0.5px;">
                                                                         <i class="fa-solid fa-table-cells-large text-warning me-1.5"></i>Gruppspelsmatcher ({{ item.fixtures|length }})
                                                                     </span>
-                                                                    {% if item.prospect.completeness_grade != 'GRADE_A' %}
+                                                                    {% if not item.has_real_teams or not item.draw_done %}
                                                                     <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-30 font-monospace" style="font-size:0.7rem;">Preliminärt spelschema</span>
                                                                     {% endif %}
                                                                 </div>

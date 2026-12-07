@@ -720,7 +720,7 @@ class Match(models.Model):
         if hasattr(self, '_resolved_team_cache'):
             self._resolved_team_cache.clear()
         if self.tournament:
-            for attr in ['_matches_by_number_dict', '_resolved_team_cache', '_groups_by_code_dict']:
+            for attr in ['_matches_by_number_dict', '_all_matches_list', '_resolved_team_cache', '_groups_by_code_dict']:
                 if hasattr(self.tournament, attr):
                     try:
                         delattr(self.tournament, attr)
