@@ -111,13 +111,16 @@ class GroupsTeamsAgent:
         from tournament.services.format_blueprint_service import FormatBlueprintService
         canon_bp = FormatBlueprintService.get_canonical_blueprint(tournament_name, sport)
         if canon_bp:
-            if "draw_completed" in canon_bp:
-                audit["draw_completed"] = canon_bp["draw_completed"]
-            if canon_bp.get("groups") and (not raw_groups or not prior_has_real or not canon_bp.get("draw_completed", True)):
-                raw_groups = canon_bp["groups"]
-                audit["groups"] = raw_groups
+            # Static canonical blueprints are strictly fallback skeletons for format/placeholders:
+            # NEVER overwrite confirmed live drawn groups or draw_completed=True from live sources.
+            if not prior_has_real:
+                if "draw_completed" in canon_bp and not prior_draw_completed:
+                    audit["draw_completed"] = canon_bp["draw_completed"]
+                if canon_bp.get("groups") and not raw_groups:
+                    raw_groups = canon_bp["groups"]
+                    audit["groups"] = raw_groups
 
-        is_draw_completed = audit.get("draw_completed", True)
+        is_draw_completed = bool(prior_has_real or audit.get("draw_completed", True))
         
         from tournament.services.gemini_scout_service import GeminiScoutService
         if GeminiScoutService.is_available() and tournament_name and not is_empty_prospect and is_draw_completed:

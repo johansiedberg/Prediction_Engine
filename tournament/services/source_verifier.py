@@ -207,7 +207,9 @@ class TournamentSourceVerifier:
 
             prompt = (
                 f"Verify the official tournament facts for '{tournament_name}' ({sport}) "
-                f"using non-Wikipedia official sources ({domain_hint}official governing body / federation website).\n"
+                f"using non-Wikipedia sources: {domain_hint}the official governing body / federation website "
+                f"(including official draw/schedule news announcements), and reputable tier-1 sports broadcasters/press "
+                f"(such as Sky Sports, BBC Sport, ESPN, or national association announcements) for recently held draws.\n"
                 f"Candidate map to verify:\n"
                 f"- start_date: {candidate_map.get('start_date') or 'unknown'}\n"
                 f"- end_date: {candidate_map.get('end_date') or 'unknown'}\n"
@@ -222,7 +224,7 @@ class TournamentSourceVerifier:
                 '  "verified_groups": [{"name": "Group A", "teams": ["Team 1", "Team 2"]}],\n'
                 '  "fixtures_verified_by_official": true/false,\n'
                 '  "opening_match_summary": "e.g. Sweden vs Finland on 2026-12-26, or empty string",\n'
-                '  "verifying_source_name": "e.g. iihf.com / floorball.sport / the-afc.com"\n'
+                '  "verifying_source_name": "e.g. uefa.com / iihf.com / skysports.com / bbc.com"\n'
                 "}"
             )
 
@@ -230,7 +232,7 @@ class TournamentSourceVerifier:
                 prompt=prompt,
                 search_grounding=True,
                 temperature=0.0,
-                timeout=15.0,
+                timeout=20.0,
             )
             return data if isinstance(data, dict) else {}
         except Exception as exc:

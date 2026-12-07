@@ -198,3 +198,131 @@ class SourceVerifierTests(SimpleTestCase):
         with patch("tournament.services.wikipedia_scout.requests.get", return_value=mock_resp):
             title = WikipediaScout().search_wikipedia_article("2026–27 UEFA Nations League")
         self.assertEqual(title, "2026–27 UEFA Nations League")
+
+    def test_groups_teams_agent_preserves_live_groups_over_canonical_blueprint(self):
+        audit_data = {
+            "groups": [
+                {"name": "Group A", "teams": [{"name": "Czech Republic"}, {"name": "Poland"}, {"name": "Faroe Islands"}]},
+                {"name": "Group B", "teams": [{"name": "England"}, {"name": "Scotland"}, {"name": "Wales"}]},
+            ],
+            "draw_completed": True,
+        }
+        with patch("tournament.services.gemini_scout_service.GeminiScoutService.is_available", return_value=False):
+            seg = GroupsTeamsAgent.build_groups_teams_segment(
+                audit_data=audit_data,
+                tournament_name="UEFA Euro 2028 qualifying",
+                sport="Football",
+            )
+        self.assertTrue(seg.has_real_teams)
+        self.assertEqual(seg.groups_count, 2)
+        team_names = [t.name for g in seg.groups for t in g.teams]
+        self.assertIn("Czech Republic", team_names)
+        self.assertIn("England", team_names)
+        self.assertNotIn("Pott 1 (A1)", team_names)
+
+    def test_wikipedia_scout_extracts_hatnote_subarticles_and_merges_fixtures(self):
+        main_html = """
+        <html><body>
+        <h3>Group A</h3>
+        <div role="note" class="hatnote">Main article: <a href="/wiki/Test_Cup_2028_Group_A">Test Cup 2028 Group A</a></div>
+        <table class="wikitable">
+          <tr><th>Pos</th><th>Team</th><th>Pts</th></tr>
+          <tr><td>1</td><th>Poland</th><td>0</td></tr>
+          <tr><td>2</td><th>Czech Republic</th><td>0</td></tr>
+          <tr><td>3</td><th>Faroe Islands</th><td>0</td></tr>
+        </table>
+        </body></html>
+        """
+        sub_html = """
+        <html><body>
+        <div class="footballbox">
+          <div class="fleft">24 September 2027 20:45</div>
+          <span class="fhome">Poland</span>
+          <span class="faway">Czech Republic</span>
+          <div class="fright">National Stadium, Warsaw</div>
+        </div>
+        </body></html>
+        """
+
+        def fake_get(url, headers=None, params=None, timeout=15):
+            resp = MagicMock()
+            resp.status_code = 200
+            page = (params or {}).get("page", "")
+            if "Group A" in page:
+                resp.json.return_value = {"parse": {"text": {"*": sub_html}, "sections": []}}
+            else:
+                resp.json.return_value = {"parse": {"text": {"*": main_html}, "sections": [{"line": "Group A"}]}}
+            return resp
+
+        with patch("tournament.services.wikipedia_scout.requests.get", side_effect=fake_get):
+            res = WikipediaScout().audit_tournament_page("Test Cup 2028")
+
+        self.assertEqual(res["fixtures_count"], 1)
+        fx = res["fixtures"][0]
+        self.assertEqual(fx["home_team"], "Poland")
+        self.assertEqual(fx["away_team"], "Czech Republic")
+        self.assertEqual(fx["stage_or_group"], "Group A")
+        self.assertEqual(fx["date"], "2027-09-24")
+        self.assertEqual(fx["time"], "20:45")
+
+    def test_wikipedia_scout_strategy5_parses_combined_standings_and_matrix_table(self):
+        combined_html = """
+        <html><body>
+        <h3>Group A</h3>
+        <table class="wikitable">
+          <tr><th>Pos</th><th>Team</th><th>Pld</th><th>Pts</th><th>POL</th><th>CZE</th><th>FRO</th></tr>
+          <tr><td>1</td><th>Poland</th><td>0</td><td>0</td><td>—</td><td>24 Sep</td><td>1 Oct</td></tr>
+          <tr><td>2</td><th>Czech Republic</th><td>0</td><td>0</td><td>13 Nov</td><td>—</td><td>4 Oct</td></tr>
+          <tr><td>3</td><th>Faroe Islands</th><td>0</td><td>0</td><td>27 Sep</td><td>16 Nov</td><td>—</td></tr>
+        </table>
+        </body></html>
+        """
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {"parse": {"text": {"*": combined_html}, "sections": [{"line": "Group A"}]}}
+
+        with patch("tournament.services.wikipedia_scout.requests.get", return_value=resp):
+            res = WikipediaScout().audit_tournament_page("Test Cup 2027")
+
+        self.assertEqual(res["fixtures_count"], 6)
+        self.assertTrue(all(fx["stage_or_group"] == "Group A" for fx in res["fixtures"]))
+        self.assertTrue(any(fx["home_team"] == "Poland" and fx["away_team"] == "Czech Republic" and fx["date"] == "2027-09-24" for fx in res["fixtures"]))
+
+    def test_matches_knockout_agent_keeps_conditional_group_slots_in_group_matches(self):
+        from tournament.services.matches_knockout_agent import MatchesKnockoutAgent
+        from tournament.schemas.tournament_prospect_schema import GroupsAndTeamsSegment, GroupEntry, TeamEntry
+
+        groups_seg = GroupsAndTeamsSegment(
+            groups_count=1,
+            teams_count=4,
+            has_real_teams=True,
+            groups=[
+                GroupEntry(
+                    name="Group A",
+                    teams_count=4,
+                    teams=[
+                        TeamEntry(name="Czech Republic", code="CZE", is_placeholder=False),
+                        TeamEntry(name="Poland", code="POL", is_placeholder=False),
+                        TeamEntry(name="Faroe Islands", code="FRO", is_placeholder=False),
+                        TeamEntry(name="Winner QF1", code="QF1", is_placeholder=True),
+                    ],
+                )
+            ],
+        )
+        audit_data = {
+            "draw_completed": True,
+            "fixtures": [
+                {"home_team": "Czech Republic", "away_team": "Winner QF1", "stage_or_group": "Group A", "date": "2027-09-24", "time": "20:45"},
+                {"home_team": "Faroe Islands", "away_team": "Poland", "stage_or_group": "Group A", "date": "2027-09-24", "time": "20:45"},
+            ],
+        }
+        with patch("tournament.services.gemini_scout_service.GeminiScoutService.is_available", return_value=False):
+            seg = MatchesKnockoutAgent.build_matches_knockout_segment(
+                audit_data=audit_data,
+                groups_segment=groups_seg,
+                tournament_name="UEFA Euro 2028 qualifying",
+                sport="Football",
+            )
+        self.assertEqual(len(seg.group_matches), 2)
+        self.assertTrue(any(m.away_team == "Winner QF1" and m.stage_or_group == "Group A" for m in seg.group_matches))
+

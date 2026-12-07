@@ -13,7 +13,25 @@ It serves as the definitive reference for developers and the autonomous **AntiGr
 
 ---
 
-## [v2.12.0] - 2026-11-18 (Current Release)
+## [v2.13.0] - 2026-12-07 (Current Release)
+
+### 🎯 Milestone Highlights
+- **Universal Multi-Page Tournament Deepscan & 60s Timeout**:
+  - **Engine Admin Deep-Scan Timeout (`60s`)**: Raised single-prospect (`20s` → `60s`) and batch (`15s` → `60s`) `AbortController` timeouts and alert copy in [`engine_admin.html`](templates/tournament/engine_admin.html).
+  - **Live-Data-First Blueprint Priority**: Removed hardcoded `"draw_completed": False` overrides in [`FormatBlueprintService`](tournament/services/format_blueprint_service.py) and updated [`GroupsTeamsAgent`](tournament/services/groups_teams_agent.py) so static canonical blueprints act strictly as fallback skeletons and never overwrite live drawn teams.
+  - **Parallel Wikipedia Sub-Article Fan-Out & Combined Matrix Parsing**: Added [`_extract_section_subarticle_links`](tournament/services/wikipedia_scout.py) and concurrent `ThreadPoolExecutor` fan-out (up to 16 `Main article:` group/pool/knockout sub-pages) plus upgraded Strategy 5 in [`WikipediaScout`](tournament/services/wikipedia_scout.py) to parse combined MediaWiki standings + `N×N` cross-table fixture matrices (`show_matches=yes`).
+  - **Conditional Group-Stage Slot Preservation**: Updated [`MatchesKnockoutAgent`](tournament/services/matches_knockout_agent.py) to keep group matches involving pending qualification slots (e.g. `Winner QF1`, `Loser QF2`) inside `group_matches` when the stage is an explicit group/pool.
+  - **Broadened Grounded Verification & Hydration**: Expanded Channel B in [`TournamentSourceVerifier`](tournament/services/source_verifier.py) (`20s` timeout) to triangulate against official federation draw news and tier-1 sports media, and added grounded group hydration in [`ModularDeepScout`](tournament/services/modular_deep_scout.py).
+  - Added 4 unit tests in [`tournament/test_source_verifier.py`](tournament/test_source_verifier.py) (10/10 passing).
+
+### 📋 Commits from DEV (v2.12.0 -> v2.13.0)
+| Commit SHA | Type | Description |
+| :--- | :--- | :--- |
+| `pending` | `feat(scout)` | Universal multi-page deepscan, live-data-first blueprints, combined matrix mining, and 60s timeout |
+
+---
+
+## [v2.12.0] - 2026-11-18
 
 ### 🎯 Milestone Highlights
 - **Wikipedia-as-Map + Multi-Channel Source Verifier**:
@@ -25,7 +43,7 @@ It serves as the definitive reference for developers and the autonomous **AntiGr
 ### 📋 Commits from DEV (v2.11.0 -> v2.12.0)
 | Commit SHA | Type | Description |
 | :--- | :--- | :--- |
-| `pending` | `feat(scout)` | Decouple Wikipedia via Map + Multi-Channel Verifier, consistency-gated grading, and provenance chips |
+| `5974eb0` | `feat(scout)` | Decouple Wikipedia via Map + Multi-Channel Verifier, consistency-gated grading, and provenance chips |
 
 ---
 

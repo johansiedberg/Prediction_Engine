@@ -4079,7 +4079,7 @@
             }, 600);
 
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 15000);
+            const timeoutId = setTimeout(() => controller.abort(), 60000);
 
             try {
                 const res = await fetch(`/engine-admin/scout/deep-scan/${item.id}/`, {
@@ -4129,7 +4129,7 @@
                 clearTimeout(timeoutId);
                 clearInterval(subInterval);
                 const isTimeout = err.name === 'AbortError';
-                console.warn(`Deepscan prospect #${item.id} (${item.name}) ${isTimeout ? 'tidsgräns nådd (15s)' : 'fel'}:`, err);
+                console.warn(`Deepscan prospect #${item.id} (${item.name}) ${isTimeout ? 'tidsgräns nådd (60s)' : 'fel'}:`, err);
                 if (progressBar) {
                     progressBar.classList.remove('bg-warning', 'bg-success');
                     progressBar.classList.add('bg-danger');
@@ -5093,7 +5093,7 @@ Search and extract upcoming sports tournaments matching:
         }, 800);
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 20000);
+        const timeoutId = setTimeout(() => controller.abort(), 60000);
 
         try {
             const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value
@@ -5162,7 +5162,7 @@ Search and extract upcoming sports tournaments matching:
             console.error('deepScanProspect error:', e);
             if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
             if (progressContainer) progressContainer.classList.add('d-none');
-            const msg = e.name === 'AbortError' ? 'Tidsgräns nådd (20s). Försök igen eller gå vidare.' : 'Nätverksfel vid djupscanning.';
+            const msg = e.name === 'AbortError' ? 'Tidsgräns nådd (60s). Försök igen eller gå vidare.' : 'Nätverksfel vid djupscanning.';
             alert(msg);
         }
     }

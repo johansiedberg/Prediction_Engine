@@ -53,7 +53,6 @@ class FormatBlueprintService:
             return {
                 "groups_count": 12,
                 "teams_count": 54,
-                "draw_completed": False,
                 "points_system": {"win": 3, "draw": 1, "loss": 0},
                 "advancement_logic": {
                     "teams_per_group_advancing": 1,
@@ -214,7 +213,6 @@ class FormatBlueprintService:
             return {
                 "groups_count": g_count,
                 "teams_count": t_count,
-                "draw_completed": False,
                 "points_system": {"win": 2, "draw": 0, "loss": 1},
                 "advancement_logic": {
                     "teams_per_group_advancing": 2,
@@ -249,7 +247,6 @@ class FormatBlueprintService:
             return {
                 "groups_count": 8,
                 "teams_count": 32,
-                "draw_completed": False,
                 "groups": groups_data,
                 "points_system": {"win": 2, "draw": 1, "loss": 0},
                 "match_format": {
@@ -290,7 +287,6 @@ class FormatBlueprintService:
             return {
                 "groups_count": 4,
                 "teams_count": 16,
-                "draw_completed": False,
                 "groups": groups_data,
                 "points_system": {"win": 2, "draw": 1, "loss": 0},
                 "match_format": {

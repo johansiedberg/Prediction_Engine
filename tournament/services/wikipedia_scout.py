@@ -1,6 +1,7 @@
 import logging
 import urllib.parse
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 from bs4 import BeautifulSoup
 
@@ -196,7 +197,54 @@ class WikipediaScout:
             return None
 
 
-    def audit_tournament_page(self, page_title):
+    def _extract_section_subarticle_links(self, soup, page_title):
+        """
+        Detects Wikipedia 'Main article:' / hatnote sub-page links under group, pool,
+        division, zone, or knockout/play-off headings (e.g., 'Group A' -> 'UEFA Euro 2028 qualifying Group A').
+        Returns a list of (section_label, sub_article_title) tuples, capped at 16.
+        """
+        sub_links = []
+        seen_titles = {page_title.replace('_', ' ').strip().lower()}
+        headings = soup.find_all(re.compile(r'^h[2-4]$'))
+        section_re = re.compile(
+            r'^(?:(Group|Pool|Division|Zone)\s+([A-Z0-9]+)|Play[\s\-]?offs?|Knockout\s+stage)$',
+            re.IGNORECASE,
+        )
+
+        for h in headings:
+            raw_h = re.sub(r'\[edit\]', '', h.get_text().strip(), flags=re.I).strip()
+            if not section_re.match(raw_h):
+                continue
+
+            # Look for hatnote / main-article div before the next heading
+            next_h = h.find_next(re.compile(r'^h[2-4]$'))
+            next_h_pos = len(list(next_h.previous_elements)) if next_h else float('inf')
+
+            hatnote = h.find_next('div', class_=re.compile(r'hatnote|rellink'))
+            if not hatnote:
+                continue
+            if len(list(hatnote.previous_elements)) > next_h_pos:
+                continue
+
+            for a in hatnote.find_all('a', href=True):
+                href = a['href']
+                if '/wiki/' not in href or 'redlink=1' in href or 'action=edit' in href:
+                    continue
+                if any(ns in href for ns in ('File:', 'Category:', 'Help:', 'Special:', 'Template:', 'Wikipedia:')):
+                    continue
+                sub_title = urllib.parse.unquote(href.split('/wiki/', 1)[1].split('#')[0]).replace('_', ' ').strip()
+                if not sub_title or sub_title.lower() in seen_titles:
+                    continue
+                seen_titles.add(sub_title.lower())
+                sub_links.append((raw_h, sub_title))
+                break
+
+            if len(sub_links) >= 16:
+                break
+
+        return sub_links
+
+    def audit_tournament_page(self, page_title, _follow_subarticles=True, default_stage_label=''):
         """
         Parses Wikipedia page HTML and sections using Universal Multi-Sport LLM Heuristics to extract:
         - clean final tournament groups/pools & team allocations (Group A-F, Pool A-D)
@@ -215,7 +263,8 @@ class WikipediaScout:
             'format': 'json'
         }
         try:
-            res = requests.get(self.base_url, headers=self.headers, params=params, timeout=15)
+            req_timeout = 15 if _follow_subarticles else 8
+            res = requests.get(self.base_url, headers=self.headers, params=params, timeout=req_timeout)
             if res.status_code != 200:
                 return None
             
@@ -431,7 +480,7 @@ class WikipediaScout:
                     return group_part
                 elif league_part:
                     return league_part
-                return 'Gruppspel'
+                return default_stage_label or 'Gruppspel'
 
             def add_fixture(elem, home, away, date_str, time_str, venue_str, strategy_name,
                             match_num=None, is_scheduled_slot=False):
@@ -630,63 +679,133 @@ class WikipediaScout:
                                 time_m.group(1) if time_m else '',
                                 venue_t, 'Strategy_3b_NLP_TableMining')
 
-            # --- Strategy 5: Cross-Table & Group-Adjacent Match Matrix Mining ---
-            # Supports round-robin group tables ONLY where home/away fixture dates or scores
-            # are embedded as a cross-table matrix (header row and first column have matching teams).
+            # --- Strategy 4.5: Parallel Sub-Article Fan-Out (Multi-Page Group / Knockout Schedules) ---
+            # Large tournaments and qualifiers (e.g. UEFA Euro qualifying, FIFA World Cup qualifying,
+            # Nations League) host full footballbox match schedules on dedicated 'Main article:' sub-pages.
+            sub_fixtures_added = 0
+            if _follow_subarticles and len(fixtures) < max(4, len(groups) * 2):
+                sub_links = self._extract_section_subarticle_links(soup, page_title)
+                if sub_links:
+                    logger.info(
+                        "WikipediaScout: Found %d section sub-articles on '%s'; fanning out in parallel.",
+                        len(sub_links), page_title,
+                    )
+                    sub_results_by_idx = {}
+
+                    def _fetch_sub(idx_label_title):
+                        idx, sec_label, sub_title = idx_label_title
+                        sub_audit = self.audit_tournament_page(
+                            sub_title,
+                            _follow_subarticles=False,
+                            default_stage_label=sec_label,
+                        )
+                        return idx, sec_label, (sub_audit or {}).get('fixtures', [])
+
+                    with ThreadPoolExecutor(max_workers=6) as executor:
+                        futs = [
+                            executor.submit(_fetch_sub, (idx, sec_label, sub_title))
+                            for idx, (sec_label, sub_title) in enumerate(sub_links)
+                        ]
+                        for fut in as_completed(futs):
+                            try:
+                                idx, sec_label, sub_fx_list = fut.result()
+                                sub_results_by_idx[idx] = (sec_label, sub_fx_list)
+                            except Exception as sub_exc:
+                                logger.debug("WikipediaScout: Sub-article fetch error: %s", sub_exc)
+
+                    for idx in sorted(sub_results_by_idx.keys()):
+                        sec_label, sub_fx_list = sub_results_by_idx[idx]
+                        for fx in sub_fx_list:
+                            h_t = fx.get('home_team', '')
+                            a_t = fx.get('away_team', '')
+                            d_t = fx.get('date', '')
+                            norm_key = f"{h_t.lower()}_vs_{a_t.lower()}_{d_t[:10]}"
+                            if norm_key in seen_keys:
+                                continue
+                            seen_keys.add(norm_key)
+                            if not fx.get('stage_or_group') or fx.get('stage_or_group') == 'Gruppspel':
+                                fx['stage_or_group'] = sec_label
+                            fixtures.append(fx)
+                            sub_fixtures_added += 1
+
+                    logger.info(
+                        "WikipediaScout: Sub-article fan-out added %d fixtures (total=%d) for '%s'.",
+                        sub_fixtures_added, len(fixtures), page_title,
+                    )
+
+            # --- Strategy 5: Cross-Table & Combined Standings/Match Matrix Mining ---
+            # Supports both standalone cross-tables AND MediaWiki Module:Sports table
+            # (show_matches=yes) tables where standings columns and the home/away fixture
+            # matrix appear side-by-side in the same wikitable.
+            # Skipped when sub-article fan-out already extracted full footballbox fixtures.
             matrix_count = 0
-            for tbl in soup.find_all('table', class_=re.compile(r'wikitable')):
-                prev_h = tbl.find_previous(re.compile(r'^h[2-4]$'))
-                prev_h_txt = prev_h.get_text().strip() if prev_h else ''
-                # Strictly reject tables under non-fixture headers (criteria, seeding, rankings, tiebreakers)
-                if re.search(r'\b(?:criteria|ranking|seeding|pot|allocation|tiebreaker|overview|format|schedule|standings)\b', prev_h_txt, re.I):
-                    continue
+            inferred_year = ''
+            if start_date_extracted and re.match(r'^\d{4}', str(start_date_extracted)):
+                inferred_year = str(start_date_extracted)[:4]
+            else:
+                m_yr = re.search(r'\b(20\d{2})\b', page_title or '')
+                if m_yr:
+                    inferred_year = m_yr.group(1)
 
-                rows = tbl.find_all('tr')
-                if len(rows) < 3:
-                    continue
-
-                # Check if header row contains standings keywords
-                header_row = rows[0]
-                th_headers = [th.get_text().strip() for th in header_row.find_all(['th', 'td'])]
-                if any(h in ['Pts', 'Pld', 'W', 'D', 'L', 'GF', 'GA', 'GD', 'Pos', 'Team', 'Lag', 'P', 'V', 'O', 'F', 'GM', 'IM', 'MS'] for h in th_headers):
-                    continue
-
-                teams_in_matrix = []
-                team_rows = []
-                for r in rows[1:]:
-                    tds = r.find_all(['td', 'th'])
-                    if not tds:
+            if sub_fixtures_added < 4:
+                for tbl in soup.find_all('table', class_=re.compile(r'wikitable')):
+                    prev_h = tbl.find_previous(re.compile(r'^h[2-4]$'))
+                    prev_h_txt = prev_h.get_text().strip() if prev_h else ''
+                    # Strictly reject tables under non-fixture headers (criteria, seeding, rankings, tiebreakers)
+                    if re.search(r'\b(?:criteria|ranking|seeding|pot|allocation|tiebreaker|overview|format|schedule|standings)\b', prev_h_txt, re.I):
                         continue
-                    tname = ''
-                    for cell in tds[:3]:
-                        txt = cell.get_text().strip()
-                        clean = re.sub(r'^\d+\s*', '', txt).strip()
-                        if clean and not clean.isdigit() and len(clean) > 2 and not re.search(r'qualification|promotion|relegation|play.?off|criteria|ranking|seeding|pot', clean, re.IGNORECASE):
-                            tname = clean
-                            break
-                    if tname:
-                        teams_in_matrix.append(tname)
-                        team_rows.append(r)
 
-                if len(teams_in_matrix) >= 2:
-                    for r_idx, r in enumerate(team_rows):
-                        home_t = teams_in_matrix[r_idx]
-                        cells = [c.get_text().strip() for c in r.find_all(['td', 'th'])]
+                    rows = tbl.find_all('tr')
+                    if len(rows) < 3:
+                        continue
 
-                        matrix_cells = []
-                        for c_txt in cells:
-                            if c_txt in ['—', '–'] or re.search(rf'\d{{1,2}}\s+{MONTH_RE}', c_txt, re.IGNORECASE) or re.search(r'\d+\s*[\u2013\-]\s*\d+', c_txt):
-                                matrix_cells.append(c_txt)
+                    teams_in_matrix = []
+                    team_rows = []
+                    for r in rows[1:]:
+                        th_cell = r.find('th')
+                        tds = r.find_all(['td', 'th'])
+                        if not tds:
+                            continue
+                        tname = ''
+                        # Prefer <th> row header (standard in MediaWiki Module:Sports table)
+                        candidate_cells = ([th_cell] if th_cell else []) + tds[:3]
+                        for cell in candidate_cells:
+                            if not cell:
+                                continue
+                            txt = cell.get_text().strip()
+                            clean = re.sub(r'^\d+\s*', '', txt).strip()
+                            if clean and not clean.isdigit() and len(clean) > 2 and not re.search(r'qualification|promotion|relegation|play.?off|criteria|ranking|seeding|pot', clean, re.IGNORECASE):
+                                tname = clean
+                                break
+                        if tname:
+                            teams_in_matrix.append(tname)
+                            team_rows.append(r)
 
-                        if len(matrix_cells) == len(teams_in_matrix):
-                            for c_idx, val in enumerate(matrix_cells):
-                                if c_idx != r_idx and val not in ['—', '–']:
-                                    away_t = teams_in_matrix[c_idx]
-                                    m_date = re.search(rf'(\d{{1,2}}\s+{MONTH_RE}(?:\s+\d{{4}})?|\d{{1,2}}[\s\u2013\-]+\d{{1,2}}\s+{MONTH_RE})', val, re.IGNORECASE)
-                                    date_val = m_date.group(1) if m_date else val
-                                    add_fixture(r, home_t, away_t, date_val, '', '', 'Strategy_5_CrossTable_MatchMatrix')
-                                    matrix_count += 1
-            logger.info("Strategy 5 matrix fixtures added: %d, total fixtures now: %d", matrix_count, len(fixtures))
+                    if len(teams_in_matrix) >= 3:
+                        for r_idx, r in enumerate(team_rows):
+                            home_t = teams_in_matrix[r_idx]
+                            cells = [c.get_text().strip() for c in r.find_all(['td', 'th'])]
+
+                            matrix_cells = []
+                            for c_txt in cells:
+                                if c_txt in ['—', '–'] or re.search(rf'\d{{1,2}}\s+{MONTH_RE}', c_txt, re.IGNORECASE) or re.search(r'\d+\s*[\u2013\-]\s*\d+', c_txt):
+                                    matrix_cells.append(c_txt)
+
+                            # Handle combined standings+matrix tables where trailing N cells are the NxN match grid
+                            if len(matrix_cells) > len(teams_in_matrix):
+                                matrix_cells = matrix_cells[-len(teams_in_matrix):]
+
+                            if len(matrix_cells) == len(teams_in_matrix):
+                                for c_idx, val in enumerate(matrix_cells):
+                                    if c_idx != r_idx and val not in ['—', '–']:
+                                        away_t = teams_in_matrix[c_idx]
+                                        m_date = re.search(rf'(\d{{1,2}}\s+{MONTH_RE}(?:\s+\d{{4}})?|\d{{1,2}}[\s\u2013\-]+\d{{1,2}}\s+{MONTH_RE})', val, re.IGNORECASE)
+                                        date_val = m_date.group(1) if m_date else val
+                                        if date_val and inferred_year and not re.search(r'\b20\d{2}\b', date_val):
+                                            date_val = f"{date_val} {inferred_year}"
+                                        add_fixture(r, home_t, away_t, date_val, '', '', 'Strategy_5_CrossTable_MatchMatrix')
+                                        matrix_count += 1
+                logger.info("Strategy 5 matrix fixtures added: %d, total fixtures now: %d", matrix_count, len(fixtures))
 
             # --- Strategy 4: Matchday / Schedule Table Mining ---
             # For qualifying competitions (e.g. UEFA Euro 2028 qualifying) and league-format

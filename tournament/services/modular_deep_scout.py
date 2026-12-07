@@ -518,6 +518,38 @@ class ModularDeepScout:
         if verifying_name and verifying_name != "Official Source" and verifying_name not in active_sources:
             active_sources.append(f"Verified Official Source ({verifying_name})")
 
+        # Grounded Fallback Hydration: if Wikipedia lacked drawn teams (e.g. breaking draw),
+        # but Channel B (official news / tier-1 press) returned verified groups, hydrate groups_teams_seg.
+        grounded_groups = verification.get("grounded_groups") or []
+        if not groups_teams_seg.has_real_teams and len(grounded_groups) >= 2:
+            hydrated_audit = dict(audit)
+            hydrated_audit["groups"] = [
+                {
+                    "name": g.get("name") or f"Group {chr(65 + idx)}",
+                    "teams": [
+                        {"name": t.get("name") if isinstance(t, dict) else str(t)}
+                        for t in (g.get("teams") or [])
+                    ],
+                }
+                for idx, g in enumerate(grounded_groups)
+                if isinstance(g, dict) and g.get("teams")
+            ]
+            hydrated_audit["draw_completed"] = True
+            hydrated_seg = self.groups_agent.build_groups_teams_segment(
+                audit_data=hydrated_audit,
+                default_groups_count=len(hydrated_audit["groups"]),
+                teams_per_group=4,
+                tournament_name=prospect.name,
+                sport=prospect.sport or "Football",
+            )
+            if hydrated_seg.has_real_teams:
+                groups_teams_seg = hydrated_seg
+                structure_rules_seg.general_setup.draw_completed = True
+                logger.info(
+                    "ModularDeepScout: Hydrated %d groups (%d teams) from grounded verification for '%s'.",
+                    groups_teams_seg.groups_count, groups_teams_seg.teams_count, prospect.name,
+                )
+
         # Grade Evaluation (with Consistency Gate)
         has_full_dates = bool(start_date_obj and end_date_obj)
         has_start_date = bool(start_date_obj)

@@ -351,11 +351,12 @@ class MatchesKnockoutAgent:
                         stage_clean = "Group Stage"
 
                     # Detect if fixture is a knockout / playoff / bracket match
+                    is_explicit_group_stage = bool(re.match(r'^(?:Group|Grupp|Pool|Division|Zone)\s+[A-Z0-9]+$', stage_clean, re.I))
                     is_ko_stage = bool(re.search(r'\b(?:final|finals|semi|quarter|play[\s\-]off|bracket|knock[\s\-]out|3rd\s*place|third\s*place|round\s*of\s*\d+|placement|\d+(?:st|nd|rd|th)[–\-]\d+(?:st|nd|rd|th))\b', stage_clean, re.I))
-                    h_is_winner_ph = bool(re.search(r'\b(?:winner|loser|runner-up)\s+(?:match|m\d+|game|qf|sf)\b', h_team, re.I))
-                    a_is_winner_ph = bool(re.search(r'\b(?:winner|loser|runner-up)\s+(?:match|m\d+|game|qf|sf)\b', a_team, re.I))
+                    h_is_winner_ph = bool(re.search(r'\b(?:winner|loser|runner-up)\s+(?:match|m\d+|game|qf\d*|sf\d*)\b', h_team, re.I))
+                    a_is_winner_ph = bool(re.search(r'\b(?:winner|loser|runner-up)\s+(?:match|m\d+|game|qf\d*|sf\d*)\b', a_team, re.I))
 
-                    if is_ko_stage or h_is_winner_ph or a_is_winner_ph:
+                    if is_ko_stage or (not is_explicit_group_stage and (h_is_winner_ph or a_is_winner_ph)):
                         # Route bracket fixture to knockout list rather than group matches
                         extra_knockout_matches.append({
                             "stage": stage_clean,
