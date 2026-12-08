@@ -614,11 +614,16 @@
                                         {% if tie.pred_agg_a is not None %}{{ tie.team_a.name }} {{ tie.pred_agg_a }} &ndash; {{ tie.pred_agg_b }} {{ tie.team_b.name }}{% else %}Fyll i båda matcherna{% endif %}
                                     </span>
                                 </div>
-                                <div class="d-flex align-items-center gap-2" id="pq-agg-outcome-{{ tie.tie_code }}">
+                                <div class="d-flex flex-wrap align-items-center gap-1.5" id="pq-agg-outcome-{{ tie.tie_code }}">
                                     {% if tie.pred_winner_name %}
-                                    <span class="badge rounded-pill px-2 py-1 font-monospace" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;">
-                                        <i class="fa-solid fa-check me-1"></i>{{ tie.pred_winner_name }} &rarr; {{ tie.winner_to }}
+                                    <span class="badge d-inline-flex align-items-center rounded-pill px-2 py-1 font-monospace" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;">
+                                        <i class="fa-solid fa-check me-1.5"></i>Vinnare: {{ tie.pred_winner_name }} &rarr; {{ tie.winner_to }}
                                     </span>
+                                    {% if tie.pred_loser_name and tie.loser_to %}
+                                    <span class="badge d-inline-flex align-items-center rounded-pill px-2 py-1 font-monospace" style="background:#0F172A;border:1px solid #475569;color:#E2E8F0;">
+                                        <i class="fa-solid fa-arrow-right me-1.5 text-secondary"></i>Förlorare: {{ tie.pred_loser_name }} &rarr; {{ tie.loser_to }}
+                                    </span>
+                                    {% endif %}
                                     {% endif %}
                                 </div>
                                 <div class="w-100 mt-1 pt-2 border-top border-warning border-opacity-25 {% if not tie.pred_is_tied_agg %}d-none{% endif %}" id="pq-pen-wrap-{{ tie.tie_code }}">
@@ -1418,8 +1423,8 @@
                                 const awayInput = row.querySelector('input[name^="away_"]');
                                 const teamDisplays = row.querySelectorAll('.team-name-display[data-original]');
                                 if (homeInput && awayInput && teamDisplays.length >= 2) {
-                                    const ht = teamDisplays[0].textContent.trim();
-                                    const at = teamDisplays[1].textContent.trim();
+                                    const ht = (teamDisplays[0].getAttribute('data-original') || teamDisplays[0].textContent).trim();
+                                    const at = (teamDisplays[1].getAttribute('data-original') || teamDisplays[1].textContent).trim();
                                     if (ht !== fifthTeam && at !== fifthTeam && (ht === targetTeam || at === targetTeam)) {
                                         const hgVal = homeInput.value;
                                         const agVal = awayInput.value;
@@ -1459,9 +1464,12 @@
 
             thirdsList.forEach((item, index) => {
                 const s = item.stats;
-                const flagCode = getFlagCode(item.team);
-                const flagHtml = flagCode 
-                    ? `<img src="https://flagcdn.com/w80/${flagCode}.png" width="20" class="shadow-sm" style="border-radius: 3px; object-fit: cover; flex-shrink: 0;">` 
+                const pqSlot = (window.__pqResolvedSlots && window.__pqResolvedSlots[item.team]) ? window.__pqResolvedSlots[item.team] : null;
+                const displayTeam = pqSlot ? pqSlot.name : item.team;
+                const flagCode = getFlagCode(displayTeam);
+                const flagSrc = (pqSlot && pqSlot.flag) ? pqSlot.flag : (flagCode ? `https://flagcdn.com/w80/${flagCode}.png` : '');
+                const flagHtml = flagSrc 
+                    ? `<img src="${flagSrc}" width="20" class="shadow-sm" style="border-radius: 3px; object-fit: cover; flex-shrink: 0;">` 
                     : '';
 
                 const isQualificationLine = (index === qualLimit - 1);
@@ -1482,7 +1490,7 @@
                         <td class="text-center py-2 px-1 text-secondary d-none d-sm-table-cell" style="font-size: 0.76rem; width: 70px;">${item.groupName}</td>
                         <td class="fw-semibold px-1 py-2 text-truncate text-start col-team-cell" style="font-size: 0.84rem; width: 140px;">
                             <div class="d-flex align-items-center" style="gap: 5px;">
-                                ${flagHtml}<span class="text-truncate">${item.team}</span>
+                                ${flagHtml}<span class="text-truncate">${displayTeam}</span>
                             </div>
                         </td>
                         <td class="text-center py-2 px-0" style="font-size: 0.8rem; width: 28px;">${s.played}</td>
@@ -2534,11 +2542,19 @@
                     loser = { name: tie.team_b, flag: tie.team_b_flag };
                     if (penWrap) penWrap.classList.add('d-none');
                     if (penInput) penInput.value = '';
+                    document.querySelectorAll(`.pq-pen-btn[data-tie-code="${tc}"]`).forEach(b => {
+                        b.classList.remove('btn-emerald');
+                        b.classList.add('btn-outline-warning');
+                    });
                 } else if (aggB > aggA) {
                     winner = { name: tie.team_b, flag: tie.team_b_flag };
                     loser = { name: tie.team_a, flag: tie.team_a_flag };
                     if (penWrap) penWrap.classList.add('d-none');
                     if (penInput) penInput.value = '';
+                    document.querySelectorAll(`.pq-pen-btn[data-tie-code="${tc}"]`).forEach(b => {
+                        b.classList.remove('btn-emerald');
+                        b.classList.add('btn-outline-warning');
+                    });
                 } else {
                     if (penWrap) penWrap.classList.remove('d-none');
                     const penVal = penInput ? penInput.value.trim() : '';
@@ -2557,10 +2573,14 @@
                     resolvedSlots[`Winner ${tc}`] = winner;
                     resolvedSlots[`Loser ${tc}`] = loser;
                     if (outcomeEl) {
-                        outcomeEl.innerHTML = `<span class="badge rounded-pill px-2 py-1 font-monospace" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;"><i class="fa-solid fa-check me-1"></i>${winner.name} &rarr; ${tie.winner_to || ''}</span>`;
+                        let html = `<span class="badge d-inline-flex align-items-center rounded-pill px-2 py-1 font-monospace" style="background:#052E16;border:1px solid #15803D;color:#DCFCE7;"><i class="fa-solid fa-check me-1.5"></i>Vinnare: ${winner.name} &rarr; ${tie.winner_to || ''}</span>`;
+                        if (tie.loser_to) {
+                            html += `<span class="badge d-inline-flex align-items-center rounded-pill px-2 py-1 font-monospace" style="background:#0F172A;border:1px solid #475569;color:#E2E8F0;"><i class="fa-solid fa-arrow-right me-1.5 text-secondary"></i>Förlorare: ${loser.name} &rarr; ${tie.loser_to}</span>`;
+                        }
+                        outcomeEl.innerHTML = html;
                     }
                 } else if (outcomeEl) {
-                    outcomeEl.innerHTML = `<span class="badge rounded-pill px-2 py-1 font-monospace" style="background:#451A03;border:1px solid #B45309;color:#FEF3C7;">Välj straffvinnare</span>`;
+                    outcomeEl.innerHTML = `<span class="badge d-inline-flex align-items-center rounded-pill px-2 py-1 font-monospace" style="background:#451A03;border:1px solid #B45309;color:#FEF3C7;"><i class="fa-solid fa-clock me-1.5"></i>Välj straffvinnare</span>`;
                 }
             });
 
@@ -2606,10 +2626,13 @@
                 }
             });
 
-            // Refresh all group standings tables so resolved team names & flags appear immediately
+            // Refresh all group standings tables & runners-up ranking so resolved team names & flags appear immediately
             Object.keys(groupsData).forEach(groupId => {
                 recalculateStandings(groupId);
             });
+            if (typeof updateThirdsRanking === 'function') {
+                updateThirdsRanking();
+            }
 
             // Toggle subtle amber prompt banner in groups containing unresolved Förkval slots
             document.querySelectorAll('.pq-group-prompt[data-group-id]').forEach(banner => {

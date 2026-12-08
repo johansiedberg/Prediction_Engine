@@ -235,6 +235,12 @@ def evaluate_pre_qualifying_ties(pq_matches, user_predictions, point_system=None
             tie_order.append(t_code)
         ties_by_code[t_code].append(m)
 
+    import re as _re
+    tie_order.sort(key=lambda code: (
+        _re.sub(r'\d+', '', code),
+        int(_re.search(r'\d+', code).group()) if _re.search(r'\d+', code) else 0,
+    ))
+
     ties_out = []
     total_match_pts = 0
     total_tie_bonus_pts = 0

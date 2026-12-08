@@ -703,7 +703,7 @@
                                                         <span class="text-secondary">Sammanlagt:</span>
                                                         {% if tie.is_act_complete %}
                                                             <strong class="text-white ms-1">{{ tie.team_a.name }} {{ tie.act_agg_a }}&ndash;{{ tie.act_agg_b }} {{ tie.team_b.name }}</strong>
-                                                            <span class="text-success ms-1">({{ tie.act_winner_name }} &rarr; {{ tie.winner_to }})</span>
+                                                            <span class="text-success ms-1">({{ tie.act_winner_name }} &rarr; {{ tie.winner_to }}, {{ tie.act_loser_name }} &rarr; {{ tie.loser_to }})</span>
                                                         {% else %}
                                                             <span class="text-secondary ms-1">Ej avgjort ännu</span>
                                                         {% endif %}

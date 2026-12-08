@@ -65,12 +65,13 @@ GLOBAL_COUNTRY_FLAG_MAP = {
     'estonia': 'ee', 'estland': 'ee', 'est': 'ee',
     'latvia': 'lv', 'lettland': 'lv', 'lat': 'lv',
     'lithuania': 'lt', 'litauen': 'lt', 'ltu': 'lt',
-    'moldova': 'md', 'mda': 'md',
+    'moldova': 'md', 'moldavien': 'md', 'mda': 'md',
     'belarus': 'by', 'vitryssland': 'by', 'blr': 'by',
     'russia': 'ru', 'ryssland': 'ru', 'rus': 'ru',
     'georgia': 'ge', 'georgien': 'ge', 'geo': 'ge',
     'armenia': 'am', 'armenien': 'am', 'arm': 'am',
     'azerbaijan': 'az', 'azerbajdzjan': 'az', 'aze': 'az',
+    'israel': 'il', 'isr': 'il',
 
     # --- North & Central America & Caribbean (CONCACAF) ---
     'united states': 'us', 'usa': 'us', 'förenta staterna': 'us', 'united states of america': 'us',
